@@ -50,12 +50,17 @@ static/js/exam_play.js với bài Kiểm tra (data-exam-autosubmit: bấm là g�
           {% endfor %}
         </div>
         {% if is_correct %}
-          <div class="lb-fb is-ok" role="status"><b>○ {% label "exam.play.correct" %}</b> · {% label "grammar.quiz.now_mastered" %}</div>
+          <div class="lb-fb is-ok" role="status"><b>○ {% label "exam.play.correct" %}</b>{% if now_mastered %} · {% label "grammar.quiz.now_mastered" %}{% endif %}</div>
         {% else %}
           <div class="lb-fb is-ng" role="status"><b>× {% label "exam.play.wrong" %}</b>
             {% label "exam.play.answer_is" %} <b class="jp">{{ pattern.pattern }}</b> — {{ pattern.meaning_vi }}</div>
         {% endif %}
-        {% if question.kind == "cloze" %}<p class="muted" style="margin:0 0 14px;"><span class="jp">{{ pattern.example_jp }}</span><br>{{ pattern.example_vi }}</p>{% endif %}
+        {% if question.exercise %}
+          {% with ex=question.exercise %}
+          <p class="muted" style="margin:0 0 8px;">{{ ex.translation_vi }}</p>
+          {% if ex.explanation_vi %}<p style="margin:0 0 14px;">{{ ex.explanation_vi }}</p>{% endif %}
+          {% endwith %}
+        {% elif question.kind == "cloze" %}<p class="muted" style="margin:0 0 14px;"><span class="jp">{{ pattern.example_jp }}</span><br>{{ pattern.example_vi }}</p>{% endif %}
         <div class="lb-actions">
           <a class="btn btn-primary" href="?i={{ i|add:'1' }}" data-enter>{% if i < total %}{% label "exam.play.next" %}{% else %}{% label "grammar.quiz.see_result" %}{% endif %} →</a>
         </div>

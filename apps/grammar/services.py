@@ -5,7 +5,7 @@ import re
 from django.db.models import Count
 from django.utils import timezone
 
-from .models import CHAPTERS, GrammarPattern, UserGrammarProgress
+from .models import CHAPTERS, GrammarExercise, GrammarPattern, UserGrammarProgress
 
 BLANK = "（　　）"
 _PARENS = re.compile(r"\(.*?\)|（.*?）")
@@ -63,17 +63,50 @@ def build_question(pattern, chapter_patterns):
             prompt, kind = pattern.example_jp.replace(core, BLANK, 1), "cloze"
             break
     return {
+        "key": f"p{pattern.id}",
+        "pattern": pattern,
         "kind": kind,
         "prompt": prompt,
-        "options": [{"id": o.id, "text": display_form(o.pattern)} for o in options],
-        "answer_id": pattern.id,
+        "options": [{"id": str(o.id), "text": display_form(o.pattern)} for o in options],
+        "answer_id": str(pattern.id),
     }
 
 
-def record_answer(user, pattern, is_correct):
-    """Đúng -> đã thuộc; sai -> bỏ đánh dấu đã thuộc (phải học lại mẫu đó)."""
+def exercise_question(exercise, pattern):
+    """Câu hỏi từ bài tập soạn tay; id lựa chọn chính là chữ của lựa chọn."""
+    options = [exercise.answer, exercise.wrong_1, exercise.wrong_2, exercise.wrong_3]
+    random.Random(exercise.id).shuffle(options)
+    return {
+        "key": f"e{exercise.id}",
+        "pattern": pattern,
+        "kind": "cloze",
+        "prompt": exercise.sentence_jp,
+        "options": [{"id": t, "text": t} for t in options],
+        "answer_id": exercise.answer,
+        "exercise": exercise,
+    }
+
+
+def quiz_questions(patterns):
+    """Câu hỏi của bài kiểm tra chương theo thứ tự mẫu: mẫu có bài tập soạn tay thì hỏi hết
+    các câu đó; chưa có thì một câu kiểu cũ (che mẫu trong câu ví dụ)."""
+    exercises = {}
+    for e in GrammarExercise.objects.filter(pattern__in=patterns):
+        exercises.setdefault(e.pattern_id, []).append(e)
+    questions = []
+    for p in patterns:
+        if p.id in exercises:
+            questions += [exercise_question(e, p) for e in exercises[p.id]]
+        else:
+            questions.append(build_question(p, patterns))
+    return questions
+
+
+def record_answer(user, pattern, is_correct, mastered=None):
+    """Đúng -> đã thuộc; sai -> bỏ đánh dấu đã thuộc (phải học lại mẫu đó).
+    `mastered` ghi đè khi mẫu có nhiều câu: đúng câu này nhưng đã sai câu khác thì vẫn chưa thuộc."""
     progress, _ = UserGrammarProgress.objects.get_or_create(user=user, pattern=pattern)
-    progress.is_mastered = is_correct
+    progress.is_mastered = is_correct if mastered is None else mastered
     if is_correct:
         progress.correct_count += 1
     else:

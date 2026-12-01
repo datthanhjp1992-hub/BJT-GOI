@@ -1,5 +1,6 @@
 """
-Đẩy 500 mẫu ngữ pháp (docs/data/grammar/grammar_pattern.csv) lên Supabase.
+Đẩy 500 mẫu ngữ pháp (docs/data/grammar/grammar_pattern.csv) và bài tập
+(docs/data/grammar/grammar_exercise.csv) lên Supabase.
 
     # 1. chạy thử — kiểm file + so với DB, KHÔNG ghi gì (mặc định)
     python scripts/import_grammar.py
@@ -16,11 +17,13 @@ import sys
 from _vocab_common import BASE_DIR, DIM, GREEN, RED, RESET, YELLOW, DryRun, act_as, say, setup_django
 
 DEFAULT_CSV = BASE_DIR / "docs" / "data" / "grammar" / "grammar_pattern.csv"
+DEFAULT_EX_CSV = BASE_DIR / "docs" / "data" / "grammar" / "grammar_exercise.csv"
 
 
 def main():
     ap = argparse.ArgumentParser(description="Nhập mẫu ngữ pháp lên Supabase.")
     ap.add_argument("--csv", default=str(DEFAULT_CSV), help="File CSV (mặc định docs/data/grammar/grammar_pattern.csv).")
+    ap.add_argument("--exercise-csv", default=str(DEFAULT_EX_CSV), help="File bài tập.")
     ap.add_argument("--apply", action="store_true", help="Ghi thật. Không có cờ này thì chỉ chạy thử.")
     ap.add_argument("--as-user", metavar="USERNAME", help="Ghi created_by/updated_by là user này.")
     ap.add_argument("--settings", default="config.settings.supabase", help="DJANGO_SETTINGS_MODULE.")
@@ -36,10 +39,15 @@ def main():
     rows = importer.read_rows(args.csv)
     say(DIM, "FILE", f"{args.csv} — {len(rows)} mẫu")
 
-    errors = importer.validate(rows)
+    ex_rows = importer.read_rows(args.exercise_csv)
+    say(DIM, "FILE", f"{args.exercise_csv} — {len(ex_rows)} câu bài tập")
+    from apps.grammar.models import GrammarPattern
+    known = {r["pattern"].strip() for r in rows} | set(GrammarPattern.objects.values_list("pattern", flat=True))
+
+    errors = importer.validate(rows) + [(f"bt {n}", m) for n, m in importer.validate_exercises(ex_rows, known)]
     if errors:
         for line, msg in errors:
-            say(RED, f"  dòng {line:>4}", msg)
+            say(RED, f"  dòng {line!s:>6}", msg)
         say(RED, "DỪNG", f"{len(errors)} lỗi trong file — sửa rồi chạy lại.")
         sys.exit(1)
 
@@ -47,6 +55,7 @@ def main():
     try:
         with transaction.atomic():
             new, updated, same = importer.apply_rows(rows)
+            ex = importer.apply_exercises(ex_rows)
             if not args.apply:
                 raise DryRun
     except DryRun:
@@ -55,6 +64,7 @@ def main():
         middleware._thread_locals.user = None
 
     print(f"\n  Tạo mới    : {new}\n  Cập nhật   : {updated}\n  Giữ nguyên : {same}")
+    print(f"  Bài tập (tính theo mẫu) — mới {ex[0]}, cập nhật {ex[1]}, giữ nguyên {ex[2]}")
     if not args.apply:
         print(f"\nChạy lại với {YELLOW}--apply{RESET} để ghi thật.")
 

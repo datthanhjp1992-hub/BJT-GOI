@@ -10,10 +10,11 @@ from django.urls import reverse
 
 from . import importer
 from . import services
-from .models import GrammarPattern, UserGrammarProgress
+from .models import GrammarExercise, GrammarPattern, UserGrammarProgress
 
 User = get_user_model()
 CSV = settings.BASE_DIR / "docs" / "data" / "grammar" / "grammar_pattern.csv"
+EX_CSV = settings.BASE_DIR / "docs" / "data" / "grammar" / "grammar_exercise.csv"
 
 
 class ImporterTests(TestCase):
@@ -30,6 +31,32 @@ class ImporterTests(TestCase):
         rows[0]["meaning_vi"] = "cứ hễ"
         self.assertEqual(importer.apply_rows(rows), (0, 1, 0))
         self.assertEqual(GrammarPattern.objects.get().meaning_vi, "cứ hễ")
+
+    def test_real_exercise_csv_is_valid_and_not_copied_from_examples(self):
+        rows = importer.read_rows(CSV)
+        importer.apply_rows(rows)
+        examples = {r["pattern"]: r["example_jp"] for r in rows}
+        ex_rows = importer.read_rows(EX_CSV)
+        self.assertEqual(importer.validate_exercises(ex_rows, set(examples)), [])
+        for r in ex_rows:
+            self.assertNotEqual(r["sentence_jp"].replace(services.BLANK, r["answer"]), examples[r["pattern"]])
+        n = len({r["pattern"] for r in ex_rows})
+        self.assertEqual(importer.apply_exercises(ex_rows), (n, 0, 0))
+        self.assertEqual(importer.apply_exercises(ex_rows), (0, 0, n))
+        self.assertEqual(GrammarExercise.objects.count(), len(ex_rows))
+
+    def test_exercise_edit_replaces_pattern_set(self):
+        GrammarPattern.objects.create(pattern="〜につけ", meaning_vi="mỗi khi")
+        row = {"pattern": "〜につけ", "sentence_jp": "見る（　　）思い出す。", "answer": "につけ",
+               "wrong_1": "a", "wrong_2": "b", "wrong_3": "c"}
+        importer.apply_exercises([row, {**row, "sentence_jp": "聞く（　　）思い出す。"}])
+        self.assertEqual(importer.apply_exercises([row]), (0, 1, 0))
+        self.assertEqual(GrammarExercise.objects.count(), 1)
+
+    def test_validate_exercises_flags_bad_rows(self):
+        ok = {"pattern": "A", "sentence_jp": "x（　　）y", "answer": "1", "wrong_1": "2", "wrong_2": "3", "wrong_3": "4"}
+        rows = [ok, {**ok, "pattern": "Z"}, {**ok, "sentence_jp": "no blank"}, {**ok, "sentence_jp": "z（　　）", "wrong_3": "1"}, ok]
+        self.assertEqual([line for line, _ in importer.validate_exercises(rows, {"A"})], [3, 4, 5, 6])
 
     def test_validate_flags_duplicate_and_missing(self):
         rows = [{"pattern": "A", "meaning_vi": "x"}, {"pattern": "A", "meaning_vi": "y"}, {"pattern": "", "meaning_vi": "z"}]
@@ -91,7 +118,7 @@ class QuizTests(TestCase):
         chapter = [self.a, self.b, self.c]
         q = services.build_question(self.a, chapter)
         self.assertEqual((q["kind"], q["prompt"]), ("cloze", "何か（　　）て文句を言う。"))
-        self.assertEqual(sorted(o["id"] for o in q["options"]), sorted(p.id for p in chapter))
+        self.assertEqual(sorted(o["id"] for o in q["options"]), sorted(str(p.id) for p in chapter))
         self.assertEqual(services.build_question(self.c, chapter)["kind"], "meaning")
         self.assertEqual(q, services.build_question(self.a, chapter))  # tải lại không đổi thứ tự
 
@@ -123,3 +150,22 @@ class QuizTests(TestCase):
         resp = self.client.post(self.answer_url, {"i": 99, "option": "x"})
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(UserGrammarProgress.objects.exists())
+
+    def test_pattern_with_exercises_asks_them_instead_of_example(self):
+        for n, sentence in enumerate(["見る（　　）思う。", "聞く（　　）思う。"], start=1):
+            GrammarExercise.objects.create(pattern=self.a, sentence_jp=sentence, answer="につけ",
+                                           wrong_1="について", wrong_2="ぬきで", wrong_3="に対して", display_order=n)
+        questions = services.quiz_questions([self.a, self.b, self.c])
+        self.assertEqual([q["prompt"] for q in questions[:2]], ["見る（　　）思う。", "聞く（　　）思う。"])
+        self.assertEqual(len(questions), 4)  # 2 bài tập của a + 1 câu kiểu cũ cho b, c
+        self.assertEqual(self.client.get(self.url, {"moi": 1}).status_code, 302)
+        self.assertEqual(self.client.get(self.url).context["total"], 4)
+
+        # sai câu 1, đúng câu 2 -> mẫu a vẫn chưa thuộc
+        self.client.post(self.answer_url, {"i": 1, "option": "について"})
+        self.client.post(self.answer_url, {"i": 2, "option": "につけ"})
+        p = UserGrammarProgress.objects.get(pattern=self.a)
+        self.assertEqual((p.is_mastered, p.correct_count, p.wrong_count), (False, 1, 1))
+        resp = self.client.get(self.url, {"i": 5})
+        self.assertEqual(resp.context["score"], 1)
+        self.assertEqual([n for n, _ in resp.context["wrong"]], [1, 2, 3])

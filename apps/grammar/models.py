@@ -61,3 +61,27 @@ class UserGrammarProgress(AuditableModel):
         constraints = [models.UniqueConstraint(fields=["user", "pattern"], name="uniq_grammar_progress_user_pattern")]
         verbose_name = "Tiến độ ngữ pháp"
         verbose_name_plural = "Tiến độ ngữ pháp"
+
+
+class GrammarExercise(AuditableModel):
+    """Câu bài tập điền chỗ trống, cố ý KHÁC câu ví dụ — kiểm tra áp dụng chứ không phải nhớ ví dụ.
+    4 lựa chọn soạn tay (nhiễu là mẫu dễ nhầm thật) + giải thích vì sao sai.
+    Nguồn: docs/data/grammar/grammar_exercise.csv qua scripts/import_grammar.py."""
+
+    pattern = models.ForeignKey(GrammarPattern, on_delete=models.CASCADE, related_name="exercises")
+    sentence_jp = models.TextField(help_text="Có đúng một chỗ trống （　　）")
+    answer = models.CharField(max_length=60, help_text="Dạng điền thẳng vào chỗ trống")
+    wrong_1 = models.CharField(max_length=60)
+    wrong_2 = models.CharField(max_length=60)
+    wrong_3 = models.CharField(max_length=60)
+    translation_vi = models.TextField(blank=True)
+    explanation_vi = models.TextField(blank=True, help_text="Vì sao đáp án đúng, các lựa chọn kia sai ở đâu")
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["pattern_id", "display_order"]
+        verbose_name = "Bài tập ngữ pháp"
+        verbose_name_plural = "Bài tập ngữ pháp"
+
+    def __str__(self):
+        return self.sentence_jp

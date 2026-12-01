@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 from apps.keigo.views import _pagination_query
 
 from . import services
-from .models import GrammarPattern, chapter_name_vi
+from .models import GrammarPattern, UserGrammarProgress, chapter_name_vi
 
 PAGE_SIZE = 20
 
@@ -87,36 +87,40 @@ def quiz_view(request, category):
     """Kiểm tra cuối chương: ?i= là câu số mấy; câu đã trả lời thì hiện đúng/sai.
     ?moi=1 làm lại từ đầu; i > số câu thì hiện kết quả."""
     patterns, no = _chapter(category)
+    questions = services.quiz_questions(patterns)
     key = _session_key(category)
     if request.GET.get("moi") or key not in request.session:
         request.session[key] = {}
         if request.GET.get("moi"):
             return redirect(reverse("grammar:quiz", args=[category]))
     answers = request.session[key]
-    context = {"no": no, "jp": category, "vi": chapter_name_vi(category), "total": len(patterns),
-               "active_nav": "grammar"}
+    score = sum(1 for q in questions if answers.get(q["key"]) == q["answer_id"])
+    context = {"no": no, "jp": category, "vi": chapter_name_vi(category), "total": len(questions),
+               "active_nav": "grammar", "score": score}
 
     try:
         i = int(request.GET.get("i", 1))
     except ValueError:
         i = 1
-    if i > len(patterns):
-        wrong = [(n, p) for n, p in enumerate(patterns, start=1) if answers.get(str(p.id)) != p.id]
-        context.update(result=True, score=len(patterns) - len(wrong), wrong=wrong)
+    if i > len(questions):
+        wrong_ids = {q["pattern"].id for q in questions if answers.get(q["key"]) != q["answer_id"]}
+        context.update(result=True, wrong=[(n, p) for n, p in enumerate(patterns, start=1) if p.id in wrong_ids])
         return render(request, "grammar/quiz.html", context)
 
     i = max(i, 1)
-    pattern = patterns[i - 1]
-    chosen = answers.get(str(pattern.id))
+    question = questions[i - 1]
+    chosen = answers.get(question["key"])
+    is_correct = chosen == question["answer_id"]
     context.update(
         i=i,
-        percent=round(100 * (i - 1) / len(patterns)),
-        question=services.build_question(pattern, patterns),
+        percent=round(100 * (i - 1) / len(questions)),
+        question=question,
         chosen=chosen,
         answered=chosen is not None,
-        is_correct=chosen == pattern.id,
-        pattern=pattern,
-        score=sum(1 for p in patterns if answers.get(str(p.id)) == p.id),
+        is_correct=is_correct,
+        pattern=question["pattern"],
+        now_mastered=is_correct and UserGrammarProgress.objects.filter(
+            user=request.user, pattern=question["pattern"], is_mastered=True).exists(),
     )
     return render(request, "grammar/quiz.html", context)
 
@@ -126,15 +130,22 @@ def quiz_view(request, category):
 def quiz_answer_view(request, category):
     """Chấm một câu rồi redirect về chính câu đó (PRG — F5 không chấm lại)."""
     patterns, _ = _chapter(category)
+    questions = services.quiz_questions(patterns)
     try:
         i = int(request.POST["i"])
-        chosen = int(request.POST["option"])
-        pattern = patterns[i - 1]
+        chosen = request.POST["option"]
+        question = questions[i - 1]
     except (KeyError, ValueError, IndexError):
         return redirect(reverse("grammar:quiz", args=[category]))
     answers = request.session.setdefault(_session_key(category), {})
-    if str(pattern.id) not in answers:
-        answers[str(pattern.id)] = chosen
+    if question["key"] not in answers:
+        answers[question["key"]] = chosen
         request.session.modified = True
-        services.record_answer(request.user, pattern, chosen == pattern.id)
+        pattern = question["pattern"]
+        sibling_wrong = any(
+            answers.get(q["key"]) not in (None, q["answer_id"])
+            for q in questions if q["pattern"].id == pattern.id and q["key"] != question["key"]
+        )
+        is_correct = chosen == question["answer_id"]
+        services.record_answer(request.user, pattern, is_correct, mastered=is_correct and not sibling_wrong)
     return redirect(f"{reverse('grammar:quiz', args=[category])}?i={i}")
