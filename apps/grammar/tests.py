@@ -44,6 +44,7 @@ class ImporterTests(TestCase):
         self.assertEqual(importer.apply_exercises(ex_rows), (n, 0, 0))
         self.assertEqual(importer.apply_exercises(ex_rows), (0, 0, n))
         self.assertEqual(GrammarExercise.objects.count(), len(ex_rows))
+        self.assertEqual({r["pattern"] for r in ex_rows}, set(examples))  # mẫu nào cũng có bài tập
 
     def test_exercise_edit_replaces_pattern_set(self):
         GrammarPattern.objects.create(pattern="〜につけ", meaning_vi="mỗi khi")
