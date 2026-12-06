@@ -266,6 +266,10 @@ class CompareTests(TestCase):
         chapter = self.client.get(reverse("grammar:chapter", args=["対象"]))  # đang ở mẫu a
         self.assertContains(chapter, reverse("grammar:compare_detail", args=[g.pk]))
         self.assertContains(chapter, "〜について")
+        # cả chương nhúng sẵn (JS chuyển mẫu không request); chỉ mẫu ?i= đang hiện
+        self.assertContains(chapter, '<section data-slide="1"', count=1)
+        self.assertContains(chapter, 'data-slide="2" data-title="〜について', count=1)
+        self.assertContains(chapter, " hidden>", count=1)
         self.assertContains(self.client.get(reverse("grammar:index")), reverse("grammar:compare_index"))
         self.assertEqual(self.client.get(reverse("grammar:compare_detail", args=[999])).status_code, 404)
 

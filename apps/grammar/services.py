@@ -123,14 +123,8 @@ def record_answer(user, pattern, is_correct, mastered=None):
     return progress
 
 
-def compare_groups_for(pattern):
-    """[(nhóm, [các mẫu khác trong nhóm])] chứa `pattern` — cho dòng "Dễ nhầm với" ở trang học."""
-    groups = GrammarCompareGroup.objects.filter(items__pattern=pattern).prefetch_related("items__pattern").distinct()
-    return [(g, [it.pattern for it in g.items.all() if it.pattern_id != pattern.id]) for g in groups]
-
-
 def compare_groups_in(patterns):
-    """Các nhóm so sánh có ít nhất một mẫu trong `patterns` (một chương), theo thứ tự nhóm — cho PDF chương."""
+    """Các nhóm so sánh có ít nhất một mẫu trong `patterns` (một chương), theo thứ tự nhóm — cho trang học + PDF chương."""
     return list(GrammarCompareGroup.objects.filter(items__pattern__in=patterns).distinct()
                 .prefetch_related("items__pattern"))
 

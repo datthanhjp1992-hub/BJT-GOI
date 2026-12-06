@@ -76,23 +76,28 @@ def index_view(request):
 
 @login_required
 def chapter_view(request, category):
-    """Học từng mẫu: một mẫu một màn hình, ?i= chọn mẫu, có trước/sau."""
+    """Học từng mẫu: một mẫu một màn hình, ?i= chọn mẫu mở đầu. Cả chương render sẵn
+    (mỗi mẫu một <section hidden>) để JS chuyển trước/sau không cần request — như flashcard."""
     patterns, no = _chapter(category)
     i = _index(request, len(patterns))
-    pattern = patterns[i - 1]
     mastered = services.mastered_ids(request.user, patterns)
+    groups = services.compare_groups_in(patterns)
+    slides = [
+        {"n": n, "pattern": p, "is_mastered": p.id in mastered, "percent": round(100 * n / len(patterns)),
+         "compare_groups": [(g, [it.pattern for it in g.items.all() if it.pattern_id != p.id])
+                            for g in groups if any(it.pattern_id == p.id for it in g.items.all())]}
+        for n, p in enumerate(patterns, start=1)
+    ]
     context = {
-        "pattern": pattern,
+        "slides": slides,
+        "pattern": patterns[i - 1],
         "i": i,
         "total": len(patterns),
-        "percent": round(100 * i / len(patterns)),
-        "is_mastered": pattern.id in mastered,
         "mastered_count": len(mastered),
         "no": no,
         "jp": category,
         "vi": chapter_name_vi(category),
         "active_nav": "grammar",
-        "compare_groups": services.compare_groups_for(pattern),
     }
     return render(request, "grammar/chapter.html", context)
 
