@@ -129,6 +129,12 @@ def compare_groups_for(pattern):
     return [(g, [it.pattern for it in g.items.all() if it.pattern_id != pattern.id]) for g in groups]
 
 
+def compare_groups_in(patterns):
+    """Các nhóm so sánh có ít nhất một mẫu trong `patterns` (một chương), theo thứ tự nhóm — cho PDF chương."""
+    return list(GrammarCompareGroup.objects.filter(items__pattern__in=patterns).distinct()
+                .prefetch_related("items__pattern"))
+
+
 def study_position(pattern):
     """Số thứ tự (?i=) của mẫu trong trang học chương của nó."""
     ids = list(GrammarPattern.objects.filter(category=pattern.category).values_list("id", flat=True))

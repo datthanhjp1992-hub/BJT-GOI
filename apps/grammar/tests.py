@@ -268,3 +268,12 @@ class CompareTests(TestCase):
         self.assertContains(chapter, "〜について")
         self.assertContains(self.client.get(reverse("grammar:index")), reverse("grammar:compare_index"))
         self.assertEqual(self.client.get(reverse("grammar:compare_detail", args=[999])).status_code, 404)
+
+    def test_chapter_pdf_includes_groups_of_its_patterns(self):
+        importer.apply_compare([self.ROW])
+        other = GrammarPattern.objects.create(pattern="〜をよそに", meaning_vi="mặc kệ", category="無関係")
+        self.assertEqual([g.title_vi for g in services.compare_groups_in([self.a, self.b])], ["AとB"])
+        self.assertEqual(services.compare_groups_in([other]), [])
+        resp = self.client.get(reverse("grammar:chapter_pdf", args=["対象"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b"%PDF"))
