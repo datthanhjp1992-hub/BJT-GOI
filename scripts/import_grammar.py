@@ -18,12 +18,14 @@ from _vocab_common import BASE_DIR, DIM, GREEN, RED, RESET, YELLOW, DryRun, act_
 
 DEFAULT_CSV = BASE_DIR / "docs" / "data" / "grammar" / "grammar_pattern.csv"
 DEFAULT_EX_CSV = BASE_DIR / "docs" / "data" / "grammar" / "grammar_exercise.csv"
+DEFAULT_CMP_CSV = BASE_DIR / "docs" / "data" / "grammar" / "grammar_compare.csv"
 
 
 def main():
     ap = argparse.ArgumentParser(description="Nhập mẫu ngữ pháp lên Supabase.")
     ap.add_argument("--csv", default=str(DEFAULT_CSV), help="File CSV (mặc định docs/data/grammar/grammar_pattern.csv).")
     ap.add_argument("--exercise-csv", default=str(DEFAULT_EX_CSV), help="File bài tập.")
+    ap.add_argument("--compare-csv", default=str(DEFAULT_CMP_CSV), help="File nhóm so sánh mẫu dễ nhầm.")
     ap.add_argument("--apply", action="store_true", help="Ghi thật. Không có cờ này thì chỉ chạy thử.")
     ap.add_argument("--as-user", metavar="USERNAME", help="Ghi created_by/updated_by là user này.")
     ap.add_argument("--settings", default="config.settings.supabase", help="DJANGO_SETTINGS_MODULE.")
@@ -44,7 +46,11 @@ def main():
     from apps.grammar.models import GrammarPattern
     known = {r["pattern"].strip() for r in rows} | set(GrammarPattern.objects.values_list("pattern", flat=True))
 
-    errors = importer.validate(rows) + [(f"bt {n}", m) for n, m in importer.validate_exercises(ex_rows, known)]
+    cmp_rows = importer.read_rows(args.compare_csv)
+    say(DIM, "FILE", f"{args.compare_csv} — {len(cmp_rows)} nhóm so sánh")
+    errors = (importer.validate(rows)
+              + [(f"bt {n}", m) for n, m in importer.validate_exercises(ex_rows, known)]
+              + [(f"ss {n}", m) for n, m in importer.validate_compare(cmp_rows, known)])
     if errors:
         for line, msg in errors:
             say(RED, f"  dòng {line!s:>6}", msg)
@@ -56,6 +62,7 @@ def main():
         with transaction.atomic():
             new, updated, same = importer.apply_rows(rows)
             ex = importer.apply_exercises(ex_rows)
+            cmp = importer.apply_compare(cmp_rows)
             if not args.apply:
                 raise DryRun
     except DryRun:
@@ -65,6 +72,7 @@ def main():
 
     print(f"\n  Tạo mới    : {new}\n  Cập nhật   : {updated}\n  Giữ nguyên : {same}")
     print(f"  Bài tập (tính theo mẫu) — mới {ex[0]}, cập nhật {ex[1]}, giữ nguyên {ex[2]}")
+    print(f"  Nhóm so sánh — mới {cmp[0]}, cập nhật {cmp[1]}, giữ nguyên {cmp[2]}, xoá {cmp[3]}")
     if not args.apply:
         print(f"\nChạy lại với {YELLOW}--apply{RESET} để ghi thật.")
 

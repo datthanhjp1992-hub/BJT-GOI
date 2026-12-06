@@ -35,6 +35,10 @@ Trước/sau là link thường; có JS thì phím ← → bấm hộ. Đã thu�
       </div>
     {% endif %}
     {% if pattern.note %}<p class="muted" style="margin:0;font-size:14px;">💡 {{ pattern.note }}</p>{% endif %}
+    {% for g, others in compare_groups %}
+      <p style="margin:10px 0 0;font-size:14px;">⇄ {% label "grammar.compare.confused_with" %}
+        <a class="action-link" href="{% url 'grammar:compare_detail' g.pk %}"><span class="jp">{% for o in others %}{{ o.pattern }}{% if not forloop.last %}、{% endif %}{% endfor %}</span></a></p>
+    {% endfor %}
   </div>
 
   <div class="lb-actions" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;">

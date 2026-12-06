@@ -85,3 +85,36 @@ class GrammarExercise(AuditableModel):
 
     def __str__(self):
         return self.sentence_jp
+
+
+class GrammarCompareGroup(AuditableModel):
+    """Nhóm mẫu na ná nhau (2–4 mẫu, có thể khác chương) + mẹo phân biệt.
+    Nguồn: docs/data/grammar/grammar_compare.csv qua scripts/import_grammar.py."""
+
+    title_vi = models.CharField(max_length=200, unique=True, help_text="Khoá nhập lại")
+    tip_vi = models.TextField(blank=True, help_text="Mẹo nhớ một dòng")
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["display_order"]
+        verbose_name = "Nhóm so sánh ngữ pháp"
+        verbose_name_plural = "Nhóm so sánh ngữ pháp"
+
+    def __str__(self):
+        return self.title_vi
+
+
+class GrammarCompareItem(AuditableModel):
+    """Một mẫu trong nhóm: dùng khi nào + một câu đối chiếu (cùng ngữ cảnh với các mẫu kia)."""
+
+    group = models.ForeignKey(GrammarCompareGroup, on_delete=models.CASCADE, related_name="items")
+    pattern = models.ForeignKey(GrammarPattern, on_delete=models.CASCADE, related_name="compare_items")
+    use_vi = models.TextField()
+    example_jp = models.TextField(blank=True)
+    example_vi = models.TextField(blank=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["group_id", "display_order"]
+        verbose_name = "Mẫu trong nhóm so sánh"
+        verbose_name_plural = "Mẫu trong nhóm so sánh"

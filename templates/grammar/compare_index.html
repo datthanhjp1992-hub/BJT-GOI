@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load properties_tags %}
+{% comment %}Danh sách nhóm mẫu dễ nhầm, phân trang 12 nhóm (trang không dài ra). Bấm nhóm -> trang so sánh.{% endcomment %}
+
+{% block title %}{% label "grammar.compare.title" %} | {% label "common.brand.name" %}{% endblock %}
+
+{% block content %}
+  <p style="margin:0 0 6px;"><a class="action-link" href="{% url 'grammar:index' %}">{% label "grammar.chapter.back" %}</a></p>
+  <h1 class="serif" style="font-size:30px;margin:0 0 8px;">{% label "grammar.compare.title" %}</h1>
+  <p class="muted" style="margin:0 0 18px;max-width:640px;">{% label "grammar.compare.intro" %} &middot; {{ paginator.count }} {% label "grammar.compare.count" %}</p>
+
+  <div class="card" style="padding:4px 18px;margin-bottom:18px;">
+  {% for g in page_obj %}
+    <a href="{% url 'grammar:compare_detail' g.pk %}" style="display:block;padding:8px 0;text-decoration:none;color:inherit;{% if not forloop.last %}border-bottom:1px solid var(--border);{% endif %}">
+      {# Tiêu đề đã chứa tên các mẫu (A・B — ...) nên không lặp lại thành tag: trang ngắn một nửa. #}
+      <span class="jp" style="font-size:15px;">{{ g.title_vi }}</span>
+    </a>
+  {% empty %}
+    <p class="muted">{% label "grammar.compare.empty" %}</p>
+  {% endfor %}
+  </div>
+
+  {% if page_obj.has_other_pages %}
+    <div class="pagination">
+      {% if page_obj.has_previous %}<a class="tag" href="?page={{ page_obj.previous_page_number }}{{ pagination_query }}">{% label "common.pagination.prev" %}</a>{% endif %}
+      <span>{{ page_obj.number }} / {{ paginator.num_pages }}</span>
+      {% if page_obj.has_next %}<a class="tag" href="?page={{ page_obj.next_page_number }}{{ pagination_query }}">{% label "common.pagination.next" %}</a>{% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

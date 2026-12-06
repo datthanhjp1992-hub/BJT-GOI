@@ -6,7 +6,8 @@
 
 {% block content %}
   <h1 class="serif" style="font-size:30px;margin:0 0 8px;">{% label "grammar.title" %}</h1>
-  <p class="muted" style="margin:0 0 22px;max-width:640px;">{% label "grammar.intro" %}</p>
+  <p class="muted" style="margin:0 0 8px;max-width:640px;">{% label "grammar.intro" %}</p>
+  {% if compare_count %}<p style="margin:0 0 22px;"><a class="action-link" href="{% url 'grammar:compare_index' %}">⇄ {% label "grammar.compare.link" %} ({{ compare_count }} {% label "grammar.compare.count" %}) →</a></p>{% endif %}
 
   <form method="get" action="{% url 'grammar:index' %}" class="toolbar is-stacked" style="flex-wrap:nowrap;">
     <input class="grow" name="q" type="search" value="{{ query }}"

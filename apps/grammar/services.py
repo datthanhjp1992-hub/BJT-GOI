@@ -5,7 +5,7 @@ import re
 from django.db.models import Count
 from django.utils import timezone
 
-from .models import CHAPTERS, GrammarExercise, GrammarPattern, UserGrammarProgress
+from .models import CHAPTERS, GrammarCompareGroup, GrammarExercise, GrammarPattern, UserGrammarProgress
 
 BLANK = "（　　）"
 _PARENS = re.compile(r"\(.*?\)|（.*?）")
@@ -121,3 +121,15 @@ def record_answer(user, pattern, is_correct, mastered=None):
     progress.last_answered_at = timezone.now()
     progress.save()
     return progress
+
+
+def compare_groups_for(pattern):
+    """[(nhóm, [các mẫu khác trong nhóm])] chứa `pattern` — cho dòng "Dễ nhầm với" ở trang học."""
+    groups = GrammarCompareGroup.objects.filter(items__pattern=pattern).prefetch_related("items__pattern").distinct()
+    return [(g, [it.pattern for it in g.items.all() if it.pattern_id != pattern.id]) for g in groups]
+
+
+def study_position(pattern):
+    """Số thứ tự (?i=) của mẫu trong trang học chương của nó."""
+    ids = list(GrammarPattern.objects.filter(category=pattern.category).values_list("id", flat=True))
+    return ids.index(pattern.id) + 1

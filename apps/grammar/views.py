@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
@@ -16,9 +16,10 @@ from apps.keigo.views import _pagination_query, _pdf_response
 
 from . import pdf as grammar_pdf
 from . import services
-from .models import GrammarPattern, UserGrammarProgress, chapter_name_vi
+from .models import GrammarCompareGroup, GrammarPattern, UserGrammarProgress, chapter_name_vi
 
 PAGE_SIZE = 20
+COMPARE_PAGE_SIZE = 12  # đo ở 1280x860 và 375px: 12 nhóm ~ một màn hình rưỡi trên điện thoại
 logger = logging.getLogger(__name__)
 
 
@@ -50,7 +51,8 @@ def _index(request, total):
 def index_view(request):
     """Lưới chương có tiến độ; có ?q= thì thành trang kết quả tìm trên cả 500 mẫu."""
     query = (request.GET.get("q") or "").strip()
-    context = {"query": query, "total_count": GrammarPattern.objects.count(), "active_nav": "grammar"}
+    context = {"query": query, "total_count": GrammarPattern.objects.count(), "active_nav": "grammar",
+               "compare_count": GrammarCompareGroup.objects.count()}
     if query:
         qs = GrammarPattern.objects.filter(
             Q(pattern__icontains=query) | Q(meaning_vi__icontains=query) | Q(example_jp__icontains=query)
@@ -90,8 +92,28 @@ def chapter_view(request, category):
         "jp": category,
         "vi": chapter_name_vi(category),
         "active_nav": "grammar",
+        "compare_groups": services.compare_groups_for(pattern),
     }
     return render(request, "grammar/chapter.html", context)
+
+
+@login_required
+def compare_index_view(request):
+    """Danh sách nhóm mẫu dễ nhầm, phân trang (trang không dài ra)."""
+    groups = GrammarCompareGroup.objects.all()
+    paginator = Paginator(groups, COMPARE_PAGE_SIZE)
+    return render(request, "grammar/compare_index.html", {
+        "page_obj": paginator.get_page(request.GET.get("page")), "paginator": paginator,
+        "pagination_query": _pagination_query(request), "active_nav": "grammar",
+    })
+
+
+@login_required
+def compare_detail_view(request, pk):
+    """Một nhóm: mẹo nhớ + từng mẫu (dùng khi nào, câu đối chiếu, link về trang học mẫu đó)."""
+    group = get_object_or_404(GrammarCompareGroup.objects.prefetch_related("items__pattern"), pk=pk)
+    items = [(it, services.study_position(it.pattern)) for it in group.items.all()]
+    return render(request, "grammar/compare_detail.html", {"group": group, "items": items, "active_nav": "grammar"})
 
 
 @login_required

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load properties_tags %}
+{% comment %}Một nhóm mẫu dễ nhầm: mẹo nhớ, rồi mỗi mẫu một khối (dùng khi nào + câu đối chiếu + link học mẫu).
+Khối xếp dọc thay vì bảng nhiều cột để đọc được trên điện thoại.{% endcomment %}
+
+{% block title %}{{ group.title_vi }} | {% label "common.brand.name" %}{% endblock %}
+
+{% block content %}
+<div class="lb-wrap">
+  <p style="margin:0 0 6px;"><a class="action-link" href="{% url 'grammar:compare_index' %}">{% label "grammar.compare.back" %}</a></p>
+  <h1 class="serif" style="font-size:24px;margin:0 0 12px;">{{ group.title_vi }}</h1>
+
+  {% if group.tip_vi %}
+    <div class="lb-fb is-ok" role="note" style="margin-bottom:14px;"><b>💡 {% label "grammar.compare.tip" %}:</b> {{ group.tip_vi }}</div>
+  {% endif %}
+
+  {% comment %}Mỗi mẫu là details: dòng tóm tắt (mẫu + dùng khi) luôn hiện để so sánh liếc qua là thấy;
+  câu đối chiếu mở khi bấm -> nhóm 5 mẫu vẫn vừa khoảng một màn hình điện thoại (spec.md rule 9).{% endcomment %}
+  <div class="card" style="padding:4px 16px;">
+  {% for it, pos in items %}
+    <details style="padding:10px 0;{% if not forloop.last %}border-bottom:1px solid var(--border);{% endif %}">
+      <summary style="cursor:pointer;">
+        <span class="jp" style="font-size:19px;font-weight:600;">{{ it.pattern.pattern }}</span>
+        <span class="muted text-sm">· {{ it.pattern.meaning_vi }}</span>
+        <div style="margin:4px 0 0;"><b>{% label "grammar.compare.use" %}:</b> {{ it.use_vi }}</div>
+      </summary>
+      <div style="padding:8px 0 0 2px;">
+        {% if it.example_jp %}
+          <div style="border-left:3px solid var(--border);padding-left:10px;margin-bottom:6px;">
+            <p class="jp" style="margin:0;">{{ it.example_jp }}</p>
+            <p class="muted" style="margin:2px 0 0;font-size:14px;">{{ it.example_vi }}</p>
+          </div>
+        {% endif %}
+        <a class="action-link text-sm" href="{% url 'grammar:chapter' it.pattern.category %}?i={{ pos }}">{% label "grammar.compare.study" %}</a>
+      </div>
+    </details>
+  {% endfor %}
+  </div>
+  <p class="muted text-sm" style="margin-top:8px;">{% label "grammar.compare.tap_hint" %}</p>
+</div>
+{% endblock %}

@@ -10,11 +10,12 @@ from django.urls import reverse
 
 from . import importer
 from . import services
-from .models import GrammarExercise, GrammarPattern, UserGrammarProgress
+from .models import GrammarCompareGroup, GrammarExercise, GrammarPattern, UserGrammarProgress
 
 User = get_user_model()
 CSV = settings.BASE_DIR / "docs" / "data" / "grammar" / "grammar_pattern.csv"
 EX_CSV = settings.BASE_DIR / "docs" / "data" / "grammar" / "grammar_exercise.csv"
+CMP_CSV = settings.BASE_DIR / "docs" / "data" / "grammar" / "grammar_compare.csv"
 
 
 class ImporterTests(TestCase):
@@ -216,3 +217,54 @@ class QuizTests(TestCase):
     def test_chapter_page_links_to_pdf(self):
         self.assertContains(self.client.get(reverse("grammar:chapter", args=["対象"])),
                             reverse("grammar:chapter_pdf", args=["対象"]))
+
+
+class CompareTests(TestCase):
+    """Nhóm mẫu dễ nhầm: importer + trang danh sách/chi tiết + dòng "Dễ nhầm với" ở trang học."""
+
+    ROW = {"title_vi": "AとB", "tip_vi": "mẹo", "patterns": "〜につけ|〜について",
+           "uses_vi": "mỗi khi|về việc", "examples_jp": "見るにつけ|方針について", "examples_vi": "x|y"}
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="nguoihoc", password="MatKhauRatManh123")
+        cls.a = GrammarPattern.objects.create(pattern="〜につけ", meaning_vi="mỗi khi", category="対象", display_order=1)
+        cls.b = GrammarPattern.objects.create(pattern="〜について", meaning_vi="về việc", category="対象", display_order=2)
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_real_compare_csv_is_valid_and_reimport_is_idempotent(self):
+        importer.apply_rows(importer.read_rows(CSV))
+        known = set(GrammarPattern.objects.values_list("pattern", flat=True))
+        rows = importer.read_rows(CMP_CSV)
+        self.assertEqual(importer.validate_compare(rows, known), [])
+        self.assertEqual(importer.apply_compare(rows)[0], len(rows))
+        self.assertEqual(importer.apply_compare(rows), (0, 0, len(rows), 0))
+
+    def test_validate_compare_flags_bad_rows(self):
+        known = {"〜につけ", "〜について"}
+        rows = [self.ROW, {**self.ROW, "title_vi": "x", "patterns": "〜につけ|〜không có"},
+                {**self.ROW, "title_vi": "y", "uses_vi": "chỉ một"}, {**self.ROW, "title_vi": "z", "patterns": "〜につけ|〜につけ"},
+                self.ROW]
+        self.assertEqual([line for line, _ in importer.validate_compare(rows, known)], [3, 4, 5, 6])
+
+    def test_edit_updates_and_missing_group_is_removed(self):
+        importer.apply_compare([self.ROW])
+        self.assertEqual(importer.apply_compare([{**self.ROW, "tip_vi": "mẹo mới"}]), (0, 1, 0, 0))
+        self.assertEqual(GrammarCompareGroup.objects.get().tip_vi, "mẹo mới")
+        self.assertEqual(importer.apply_compare([]), (0, 0, 0, 1))
+        self.assertFalse(GrammarCompareGroup.objects.exists())
+
+    def test_pages_show_group_and_chapter_links_to_it(self):
+        importer.apply_compare([self.ROW])
+        g = GrammarCompareGroup.objects.get()
+        self.assertContains(self.client.get(reverse("grammar:compare_index")), g.title_vi)
+        detail = self.client.get(reverse("grammar:compare_detail", args=[g.pk]))
+        self.assertContains(detail, "方針について")
+        self.assertContains(detail, reverse("grammar:chapter", args=["対象"]) + "?i=2")  # link học đúng mẫu b
+        chapter = self.client.get(reverse("grammar:chapter", args=["対象"]))  # đang ở mẫu a
+        self.assertContains(chapter, reverse("grammar:compare_detail", args=[g.pk]))
+        self.assertContains(chapter, "〜について")
+        self.assertContains(self.client.get(reverse("grammar:index")), reverse("grammar:compare_index"))
+        self.assertEqual(self.client.get(reverse("grammar:compare_detail", args=[999])).status_code, 404)
