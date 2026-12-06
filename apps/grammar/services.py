@@ -87,9 +87,10 @@ def exercise_question(exercise, pattern):
     }
 
 
-def quiz_questions(patterns):
-    """Câu hỏi của bài kiểm tra chương theo thứ tự mẫu: mẫu có bài tập soạn tay thì hỏi hết
-    các câu đó; chưa có thì một câu kiểu cũ (che mẫu trong câu ví dụ)."""
+def quiz_questions(patterns, seed=None):
+    """Câu hỏi của bài kiểm tra chương: mẫu có bài tập soạn tay thì hỏi hết các câu đó; chưa có
+    thì một câu kiểu cũ (che mẫu trong câu ví dụ). Có `seed` (mỗi lượt làm bài một seed) thì tráo
+    thứ tự, cố để hai câu cùng mẫu không đứng liền nhau; cùng seed luôn ra cùng thứ tự."""
     exercises = {}
     for e in GrammarExercise.objects.filter(pattern__in=patterns):
         exercises.setdefault(e.pattern_id, []).append(e)
@@ -99,6 +100,12 @@ def quiz_questions(patterns):
             questions += [exercise_question(e, p) for e in exercises[p.id]]
         else:
             questions.append(build_question(p, patterns))
+    if seed is not None:
+        rng = random.Random(seed)
+        for _ in range(200):  # chương chỉ 1 mẫu thì không tránh được, giữ lần tráo cuối
+            rng.shuffle(questions)
+            if all(a["pattern"].id != b["pattern"].id for a, b in zip(questions, questions[1:])):
+                break
     return questions
 
 

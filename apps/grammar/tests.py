@@ -123,24 +123,36 @@ class QuizTests(TestCase):
         self.assertEqual(services.build_question(self.c, chapter)["kind"], "meaning")
         self.assertEqual(q, services.build_question(self.a, chapter))  # tải lại không đổi thứ tự
 
-    def test_correct_answer_masters_wrong_answer_unmasters(self):
+    def _start(self):
+        """Mở lượt làm bài mới; trả danh sách câu theo đúng thứ tự đã tráo của lượt đó."""
         self.client.get(self.url, {"moi": 1})
-        self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
-        self.client.post(self.answer_url, {"i": 2, "option": self.a.id})
+        seed = self.client.session["grammar_quiz_seed:対象"]
+        return services.quiz_questions([self.a, self.b, self.c], seed)
+
+    @staticmethod
+    def _pos(questions, match):
+        """Số câu (1-based) của câu đầu tiên thoả `match`."""
+        return next(n for n, q in enumerate(questions, start=1) if match(q))
+
+    def test_correct_answer_masters_wrong_answer_unmasters(self):
+        qs = self._start()
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["pattern"] == self.a), "option": self.a.id})
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["pattern"] == self.b), "option": self.a.id})
         mastered = dict(UserGrammarProgress.objects.values_list("pattern_id", "is_mastered"))
         self.assertEqual(mastered, {self.a.id: True, self.b.id: False})
 
     def test_answer_twice_is_graded_once(self):
-        self.client.get(self.url, {"moi": 1})
-        self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
-        self.client.post(self.answer_url, {"i": 1, "option": self.b.id})
+        qs = self._start()
+        i = self._pos(qs, lambda q: q["pattern"] == self.a)
+        self.client.post(self.answer_url, {"i": i, "option": self.a.id})
+        self.client.post(self.answer_url, {"i": i, "option": self.b.id})
         p = UserGrammarProgress.objects.get(pattern=self.a)
         self.assertEqual((p.is_mastered, p.correct_count, p.wrong_count), (True, 1, 0))
 
     def test_result_lists_wrong_and_index_shows_progress(self):
-        self.client.get(self.url, {"moi": 1})
-        self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
-        self.client.post(self.answer_url, {"i": 2, "option": self.c.id})
+        qs = self._start()
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["pattern"] == self.a), "option": self.a.id})
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["pattern"] == self.b), "option": self.c.id})
         resp = self.client.get(self.url, {"i": 4})
         self.assertEqual(resp.context["score"], 1)
         self.assertEqual([p.id for _, p in resp.context["wrong"]], [self.b.id, self.c.id])
@@ -159,14 +171,32 @@ class QuizTests(TestCase):
         questions = services.quiz_questions([self.a, self.b, self.c])
         self.assertEqual([q["prompt"] for q in questions[:2]], ["見る（　　）思う。", "聞く（　　）思う。"])
         self.assertEqual(len(questions), 4)  # 2 bài tập của a + 1 câu kiểu cũ cho b, c
-        self.assertEqual(self.client.get(self.url, {"moi": 1}).status_code, 302)
+        qs = self._start()
         self.assertEqual(self.client.get(self.url).context["total"], 4)
 
-        # sai câu 1, đúng câu 2 -> mẫu a vẫn chưa thuộc
-        self.client.post(self.answer_url, {"i": 1, "option": "について"})
-        self.client.post(self.answer_url, {"i": 2, "option": "につけ"})
+        # sai câu này, đúng câu kia -> mẫu a vẫn chưa thuộc
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["prompt"] == "見る（　　）思う。"), "option": "について"})
+        self.client.post(self.answer_url, {"i": self._pos(qs, lambda q: q["prompt"] == "聞く（　　）思う。"), "option": "につけ"})
         p = UserGrammarProgress.objects.get(pattern=self.a)
         self.assertEqual((p.is_mastered, p.correct_count, p.wrong_count), (False, 1, 1))
         resp = self.client.get(self.url, {"i": 5})
         self.assertEqual(resp.context["score"], 1)
         self.assertEqual([n for n, _ in resp.context["wrong"]], [1, 2, 3])
+
+    def test_each_attempt_shuffles_and_keeps_same_pattern_apart(self):
+        for n, sentence in enumerate(["見る（　　）思う。", "聞く（　　）思う。"], start=1):
+            GrammarExercise.objects.create(pattern=self.a, sentence_jp=sentence, answer="につけ",
+                                           wrong_1="について", wrong_2="ぬきで", wrong_3="に対して", display_order=n)
+        chapter = [self.a, self.b, self.c]
+        orders = set()
+        for seed in range(30):
+            keys = [q["key"] for q in services.quiz_questions(chapter, seed)]
+            self.assertEqual(keys, [q["key"] for q in services.quiz_questions(chapter, seed)])  # cùng lượt = cùng thứ tự
+            pats = [q["pattern"].id for q in services.quiz_questions(chapter, seed)]
+            self.assertTrue(all(x != y for x, y in zip(pats, pats[1:])), pats)  # 2 câu của a không liền nhau
+            orders.add(tuple(keys))
+        self.assertGreater(len(orders), 1)  # lượt khác -> thứ tự khác
+
+    def test_answer_without_open_attempt_is_not_graded(self):
+        self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
+        self.assertFalse(UserGrammarProgress.objects.exists())

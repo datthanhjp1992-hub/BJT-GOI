@@ -1,3 +1,5 @@
+import random
+
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -16,6 +18,10 @@ PAGE_SIZE = 20
 
 def _session_key(category):
     return f"grammar_quiz:{category}"
+
+
+def _seed_key(category):
+    return f"grammar_quiz_seed:{category}"
 
 
 def _chapter(category):
@@ -87,13 +93,14 @@ def quiz_view(request, category):
     """Kiểm tra cuối chương: ?i= là câu số mấy; câu đã trả lời thì hiện đúng/sai.
     ?moi=1 làm lại từ đầu; i > số câu thì hiện kết quả."""
     patterns, no = _chapter(category)
-    questions = services.quiz_questions(patterns)
-    key = _session_key(category)
-    if request.GET.get("moi") or key not in request.session:
+    key, seed_key = _session_key(category), _seed_key(category)
+    if request.GET.get("moi") or key not in request.session or seed_key not in request.session:
         request.session[key] = {}
+        request.session[seed_key] = random.randrange(2**31)  # lượt mới -> thứ tự câu mới
         if request.GET.get("moi"):
             return redirect(reverse("grammar:quiz", args=[category]))
     answers = request.session[key]
+    questions = services.quiz_questions(patterns, request.session[seed_key])
     score = sum(1 for q in questions if answers.get(q["key"]) == q["answer_id"])
     context = {"no": no, "jp": category, "vi": chapter_name_vi(category), "total": len(questions),
                "active_nav": "grammar", "score": score}
@@ -130,7 +137,10 @@ def quiz_view(request, category):
 def quiz_answer_view(request, category):
     """Chấm một câu rồi redirect về chính câu đó (PRG — F5 không chấm lại)."""
     patterns, _ = _chapter(category)
-    questions = services.quiz_questions(patterns)
+    seed = request.session.get(_seed_key(category))
+    if seed is None:  # chưa mở lượt làm bài -> không biết câu số i là câu nào
+        return redirect(reverse("grammar:quiz", args=[category]))
+    questions = services.quiz_questions(patterns, seed)
     try:
         i = int(request.POST["i"])
         chosen = request.POST["option"]
