@@ -14,7 +14,11 @@ Trước/sau là link thường; có JS thì phím ← → bấm hộ. Đã thu�
   </div>
 
   <p class="muted" style="margin:0 0 8px;font-size:13.5px;">{{ no }}. <span class="jp">{{ jp }}</span> · {{ vi }}
-    &middot; {{ mastered_count }}/{{ total }} {% label "grammar.mastered" %}</p>
+    &middot; {{ mastered_count }}/{{ total }} {% label "grammar.mastered" %}
+    {# PDF cả chương (mẫu + bài tập + đáp án). GET không tác dụng phụ -> <a>. #}
+    {% url 'grammar:chapter_pdf' jp as pdf_url %}
+    &middot; <a class="action-link" href="{{ pdf_url }}" target="_blank" rel="noopener">{% label "grammar.pdf.button" %}</a>
+    &middot; <a class="action-link" href="{{ pdf_url }}?download=1" download>{% label "grammar.pdf.download" %}</a></p>
 
   <div class="card lb-card">
     <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px;">

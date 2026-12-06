@@ -200,3 +200,19 @@ class QuizTests(TestCase):
     def test_answer_without_open_attempt_is_not_graded(self):
         self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
         self.assertFalse(UserGrammarProgress.objects.exists())
+
+    def test_chapter_pdf_inline_and_download(self):
+        GrammarExercise.objects.create(pattern=self.a, sentence_jp="見る（　　）思う。", answer="につけ",
+                                       wrong_1="について", wrong_2="ぬきで", wrong_3="に対して",
+                                       translation_vi="Mỗi khi thấy", explanation_vi="vì sao")
+        url = reverse("grammar:chapter_pdf", args=["対象"])
+        resp = self.client.get(url)
+        self.assertEqual((resp.status_code, resp["Content-Type"]), (200, "application/pdf"))
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertTrue(resp["Content-Disposition"].startswith("inline"))
+        self.assertTrue(self.client.get(url, {"download": 1})["Content-Disposition"].startswith("attachment"))
+        self.assertEqual(self.client.get(reverse("grammar:chapter_pdf", args=["xyz"])).status_code, 404)
+
+    def test_chapter_page_links_to_pdf(self):
+        self.assertContains(self.client.get(reverse("grammar:chapter", args=["対象"])),
+                            reverse("grammar:chapter_pdf", args=["対象"]))

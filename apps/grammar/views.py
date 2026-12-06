@@ -1,5 +1,7 @@
+import logging
 import random
 
+from django.contrib import messages as flash
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -8,12 +10,16 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.keigo.views import _pagination_query
+from apps.core.properties import message
+from apps.keigo.pdf import KeigoPdfFontError
+from apps.keigo.views import _pagination_query, _pdf_response
 
+from . import pdf as grammar_pdf
 from . import services
 from .models import GrammarPattern, UserGrammarProgress, chapter_name_vi
 
 PAGE_SIZE = 20
+logger = logging.getLogger(__name__)
 
 
 def _session_key(category):
@@ -86,6 +92,19 @@ def chapter_view(request, category):
         "active_nav": "grammar",
     }
     return render(request, "grammar/chapter.html", context)
+
+
+@login_required
+def chapter_pdf_view(request, category):
+    """PDF cả chương (mẫu + bài tập + đáp án). Mặc định mở xem trong tab mới; ?download=1 tải về."""
+    patterns, no = _chapter(category)
+    try:
+        data = grammar_pdf.build_chapter_pdf(category, no, chapter_name_vi(category), patterns)
+    except KeigoPdfFontError:
+        logger.exception("Thieu font khi sinh PDF ngu phap")
+        flash.error(request, message("keigo.pdf.error.font_missing"))
+        return redirect(reverse("grammar:chapter", args=[category]))
+    return _pdf_response(request, data, grammar_pdf.chapter_pdf_filename(no))
 
 
 @login_required
