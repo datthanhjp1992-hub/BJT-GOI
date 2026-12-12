@@ -115,3 +115,24 @@ def build_chapter_pdf(category, no, chapter_vi, patterns):
         story += _answer_flowables(n, q, st)
 
     return build_document(story, title=f"{nav} — {chapter}", footer_text=f"毎日BJT — {nav} · {chapter}")
+
+
+def mixed_pdf_filename(count):
+    return f"bai-tap-ngu-phap-{count}-chuong.pdf"
+
+
+def build_mixed_exercises_pdf(chapter_lines, questions):
+    """Bytes PDF đề trộn nhiều chương: danh sách chương -> bài tập -> trang đáp án."""
+    _ensure_fonts()
+    st = _styles()
+    nav = label("grammar.title")
+    title = label("grammar.mixed.title")
+    story = [Paragraph(_runs(f"毎日BJT · {nav}"), st["brand"]), Paragraph(_runs(title), st["title"]),
+             Paragraph(_runs(f'{len(questions)} {label("grammar.mixed.questions")} · ' + " / ".join(chapter_lines)), st["meta"]),
+             Paragraph(_runs(label("grammar.pdf.exercises_hint")), st["meta"]), Spacer(1, 8)]
+    for n, q in enumerate(questions, start=1):
+        story += _question_flowables(n, q, st)
+    story += [PageBreak(), Paragraph(_runs(label("grammar.pdf.answers")), st["h2"]), Spacer(1, 4)]
+    for n, q in enumerate(questions, start=1):
+        story += _answer_flowables(n, q, st)
+    return build_document(story, title=f"{nav} — {title}", footer_text=f"毎日BJT — {nav} · {title}")

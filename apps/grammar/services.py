@@ -101,11 +101,25 @@ def quiz_questions(patterns, seed=None):
         else:
             questions.append(build_question(p, patterns))
     if seed is not None:
-        rng = random.Random(seed)
-        for _ in range(200):  # chương chỉ 1 mẫu thì không tránh được, giữ lần tráo cuối
-            rng.shuffle(questions)
-            if all(a["pattern"].id != b["pattern"].id for a, b in zip(questions, questions[1:])):
-                break
+        _shuffle(questions, seed)
+    return questions
+
+
+def _shuffle(questions, seed):
+    rng = random.Random(seed)
+    for _ in range(200):  # chương chỉ 1 mẫu thì không tránh được, giữ lần tráo cuối
+        rng.shuffle(questions)
+        if all(a["pattern"].id != b["pattern"].id for a, b in zip(questions, questions[1:])):
+            break
+
+
+def mixed_questions(categories, seed):
+    """Bài tập của nhiều chương trộn chung một đề. Câu dựng theo từng chương (đáp án nhiễu vẫn
+    cùng chương như bài kiểm tra chương) rồi mới tráo cả đề."""
+    questions = []
+    for category in categories:
+        questions += quiz_questions(list(GrammarPattern.objects.filter(category=category)))
+    _shuffle(questions, seed)
     return questions
 
 

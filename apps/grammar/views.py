@@ -135,6 +135,27 @@ def chapter_pdf_view(request, category):
 
 
 @login_required
+def mixed_pdf_view(request):
+    """Tab "Bài tập ngữ pháp" ở trang Luyện tập: ?chapter= (lặp được) -> một PDF trộn bài tập
+    các chương đã chọn + đáp án. Mỗi lần xuất một thứ tự câu mới."""
+    back = reverse("practice_sheets:create") + "#grammar"
+    names = [c for c, _ in services.ordered_chapters()]
+    chosen = [c for c in names if c in request.GET.getlist("chapter")]  # giữ thứ tự sách, bỏ chương lạ
+    if not chosen:
+        flash.error(request, message("grammar.mixed.error.no_chapter"))
+        return redirect(back)
+    questions = services.mixed_questions(chosen, random.randrange(2**31))
+    lines = [f"{names.index(c) + 1}. {chapter_name_vi(c) or c}" for c in chosen]
+    try:
+        data = grammar_pdf.build_mixed_exercises_pdf(lines, questions)
+    except KeigoPdfFontError:
+        logger.exception("Thieu font khi sinh PDF bai tap ngu phap")
+        flash.error(request, message("keigo.pdf.error.font_missing"))
+        return redirect(back)
+    return _pdf_response(request, data, grammar_pdf.mixed_pdf_filename(len(chosen)))
+
+
+@login_required
 def quiz_view(request, category):
     """Kiểm tra cuối chương: ?i= là câu số mấy; câu đã trả lời thì hiện đúng/sai.
     ?moi=1 làm lại từ đầu; i > số câu thì hiện kết quả."""

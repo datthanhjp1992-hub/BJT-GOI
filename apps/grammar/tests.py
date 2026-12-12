@@ -281,3 +281,40 @@ class CompareTests(TestCase):
         resp = self.client.get(reverse("grammar:chapter_pdf", args=["対象"]))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.content.startswith(b"%PDF"))
+
+
+class MixedPdfTests(TestCase):
+    """Tab "Bài tập ngữ pháp" ở trang Luyện tập: trộn bài tập nhiều chương vào một PDF."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="nguoihoc", password="MatKhauRatManh123")
+        cls.a = GrammarPattern.objects.create(pattern="〜につけ", meaning_vi="mỗi khi", category="対象",
+                                              example_jp="見るにつけ思い出す。")
+        cls.b = GrammarPattern.objects.create(pattern="〜について", meaning_vi="về việc", category="対象")
+        cls.c = GrammarPattern.objects.create(pattern="〜をよそに", meaning_vi="mặc kệ", category="無関係")
+        GrammarExercise.objects.create(pattern=cls.a, sentence_jp="x（　　）", answer="につけ",
+                                       wrong_1="1", wrong_2="2", wrong_3="3")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_mixed_questions_cover_all_chosen_chapters_and_shuffle_by_seed(self):
+        qs = services.mixed_questions(["対象", "無関係"], 1)
+        self.assertEqual(sorted(q["key"] for q in qs), sorted([f"e{GrammarExercise.objects.get().id}",
+                                                              f"p{self.b.id}", f"p{self.c.id}"]))
+        self.assertEqual([q["key"] for q in qs], [q["key"] for q in services.mixed_questions(["対象", "無関係"], 1)])
+        self.assertEqual(len(services.mixed_questions(["無関係"], 1)), 1)
+
+    def test_pdf_and_empty_selection(self):
+        url = reverse("grammar:mixed_pdf")
+        resp = self.client.get(url, {"chapter": ["対象", "無関係", "lạ"]})
+        self.assertEqual((resp.status_code, resp["Content-Type"]), (200, "application/pdf"))
+        self.assertIn("bai-tap-ngu-phap-2-chuong.pdf", resp["Content-Disposition"])
+        self.assertRedirects(self.client.get(url, {"chapter": "lạ"}),
+                             reverse("practice_sheets:create") + "#grammar", fetch_redirect_response=False)
+
+    def test_practice_page_lists_chapters(self):
+        resp = self.client.get(reverse("practice_sheets:create"))
+        self.assertContains(resp, reverse("grammar:mixed_pdf"))
+        self.assertContains(resp, 'name="chapter" value="無関係"')
