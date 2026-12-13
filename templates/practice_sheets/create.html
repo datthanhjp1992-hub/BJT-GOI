@@ -147,7 +147,7 @@ tác dụng trên MỘT dòng, viết tràn dòng là bị in thẳng ra HTML.{%
         <button type="button" class="btn btn-outline" onclick="toggleChapters(true)">{% label "practice_sheets.create.button.select_all" %}</button>
         <button type="button" class="btn btn-outline" onclick="toggleChapters(false)">{% label "practice_sheets.create.button.clear_all" %}</button>
       </div>
-      <div style="max-height:340px;overflow:auto;display:grid;gap:6px;">
+      <div style="max-height:340px;overflow:auto;display:grid;gap:6px;padding:2px 4px;">{# padding: overflow cắt mép checkbox sát cạnh trái #}
         {% for no, jp, vi, n in grammar_chapters %}
           <label class="checkbox-row">
             <input type="checkbox" name="chapter" value="{{ jp }}">
