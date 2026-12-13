@@ -11,3 +11,5 @@ venv/
 
 # Tai lieu flowchart noi bo -- khong push len GitHub
 /flowChart/
+
+graphify-out/
