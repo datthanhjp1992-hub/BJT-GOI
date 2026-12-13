@@ -137,14 +137,19 @@ def chapter_pdf_view(request, category):
 @login_required
 def mixed_pdf_view(request):
     """Tab "Bài tập ngữ pháp" ở trang Luyện tập: ?chapter= (lặp được) -> một PDF trộn bài tập
-    các chương đã chọn + đáp án. Mỗi lần xuất một thứ tự câu mới."""
+    các chương đã chọn + đáp án; ?count= số câu bốc ngẫu nhiên (thiếu/sai -> 50).
+    Mỗi lần xuất một bộ câu và thứ tự mới."""
     back = reverse("practice_sheets:create") + "#grammar"
     names = [c for c, _ in services.ordered_chapters()]
     chosen = [c for c in names if c in request.GET.getlist("chapter")]  # giữ thứ tự sách, bỏ chương lạ
     if not chosen:
         flash.error(request, message("grammar.mixed.error.no_chapter"))
         return redirect(back)
-    questions = services.mixed_questions(chosen, random.randrange(2**31))
+    try:
+        limit = max(1, int(request.GET.get("count", "")))
+    except ValueError:
+        limit = services.MIXED_DEFAULT_COUNT
+    questions = services.mixed_questions(chosen, random.randrange(2**31), limit)
     lines = [f"{names.index(c) + 1}. {chapter_name_vi(c) or c}" for c in chosen]
     try:
         data = grammar_pdf.build_mixed_exercises_pdf(lines, questions)

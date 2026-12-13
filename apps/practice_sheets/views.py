@@ -23,7 +23,7 @@ from apps.core.constants import SHEET_TYPE_RECALL
 from apps.core.properties import message
 from apps.core.utils import topic_filter_bar
 from apps.grammar.models import chapter_name_vi
-from apps.grammar.services import ordered_chapters
+from apps.grammar.services import MIXED_DEFAULT_COUNT, ordered_chapters
 from apps.vocabulary import selectors as vocab_selectors
 from apps.vocabulary.models import Topic, Vocabulary
 
@@ -94,6 +94,7 @@ def _render_create(request, form, extra=None):
         "active_nav": "practice_sheet",
         "max_words": MAX_WORDS_PER_SHEET,
         "SHEET_TYPE_RECALL": SHEET_TYPE_RECALL,
+        "grammar_count": MIXED_DEFAULT_COUNT,
         "grammar_chapters": [(no, jp, chapter_name_vi(jp), n) for no, (jp, n) in enumerate(ordered_chapters(), start=1)],
     }
     context.update(_picker_context(request))

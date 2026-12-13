@@ -113,13 +113,28 @@ def _shuffle(questions, seed):
             break
 
 
-def mixed_questions(categories, seed):
+MIXED_DEFAULT_COUNT = 50  # số câu mặc định của đề trộn nhiều chương (tab Luyện tập)
+
+
+def mixed_questions(categories, seed, limit=None):
     """Bài tập của nhiều chương trộn chung một đề. Câu dựng theo từng chương (đáp án nhiễu vẫn
-    cùng chương như bài kiểm tra chương) rồi mới tráo cả đề."""
+    cùng chương như bài kiểm tra chương) rồi mới tráo cả đề. Có `limit` thì bốc ngẫu nhiên chừng
+    ấy câu, rải đều: mỗi mẫu một câu trước, đủ vòng rồi mới tới câu thứ hai của mẫu."""
     questions = []
     for category in categories:
         questions += quiz_questions(list(GrammarPattern.objects.filter(category=category)))
-    _shuffle(questions, seed)
+    rng = random.Random(seed)
+    if limit is not None and len(questions) > limit:
+        pools = {}
+        for q in questions:
+            pools.setdefault(q["pattern"].id, []).append(q)
+        ranked = []
+        for pool in pools.values():
+            rng.shuffle(pool)
+            ranked += [(i, rng.random(), q) for i, q in enumerate(pool)]
+        ranked.sort(key=lambda t: t[:2])
+        questions = [q for _, _, q in ranked[:limit]]
+    _shuffle(questions, rng.random())
     return questions
 
 

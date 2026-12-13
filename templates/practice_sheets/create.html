@@ -155,6 +155,10 @@ tác dụng trên MỘT dòng, viết tràn dòng là bị in thẳng ra HTML.{%
           </label>
         {% endfor %}
       </div>
+      <div class="field" style="margin:14px 0 0;max-width:200px;">
+        <label for="id_grammar_count">{% label "practice_sheets.grammar.count" %}</label>
+        <input id="id_grammar_count" type="number" name="count" value="{{ grammar_count }}" min="1" step="1" required>
+      </div>
       <p class="muted" style="font-size:12.5px;margin:10px 0 0;">{% message "practice_sheets.grammar.hint" %}</p>
     </div>
     <button type="submit" class="btn btn-primary">{% label "practice_sheets.grammar.button" %}</button>

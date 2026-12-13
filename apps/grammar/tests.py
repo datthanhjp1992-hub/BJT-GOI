@@ -306,6 +306,22 @@ class MixedPdfTests(TestCase):
         self.assertEqual([q["key"] for q in qs], [q["key"] for q in services.mixed_questions(["対象", "無関係"], 1)])
         self.assertEqual(len(services.mixed_questions(["無関係"], 1)), 1)
 
+    def test_mixed_questions_limit_spreads_over_patterns(self):
+        for i in range(3):  # câu thứ 2, 3 của mẫu a
+            GrammarExercise.objects.create(pattern=self.a, sentence_jp=f"y{i}（　　）", answer="につけ",
+                                           wrong_1="1", wrong_2="2", wrong_3="3")
+        for seed in range(5):
+            qs = services.mixed_questions(["対象", "無関係"], seed, 3)
+            self.assertEqual(sorted(q["pattern"].id for q in qs), sorted([self.a.id, self.b.id, self.c.id]))
+            self.assertEqual(len(services.mixed_questions(["対象", "無関係"], seed, 4)), 4)
+        self.assertEqual(len(services.mixed_questions(["対象", "無関係"], 1, 99)), 6)  # thiếu thì lấy hết
+
+    def test_pdf_count_param(self):
+        url = reverse("grammar:mixed_pdf")
+        for count in ("1", "abc", "-5", ""):
+            resp = self.client.get(url, {"chapter": "対象", "count": count})
+            self.assertEqual(resp.status_code, 200, count)
+
     def test_pdf_and_empty_selection(self):
         url = reverse("grammar:mixed_pdf")
         resp = self.client.get(url, {"chapter": ["対象", "無関係", "lạ"]})
@@ -318,3 +334,4 @@ class MixedPdfTests(TestCase):
         resp = self.client.get(reverse("practice_sheets:create"))
         self.assertContains(resp, reverse("grammar:mixed_pdf"))
         self.assertContains(resp, 'name="chapter" value="無関係"')
+        self.assertContains(resp, 'name="count" value="50"')
