@@ -172,7 +172,7 @@ def quiz_view(request, category):
         if request.GET.get("moi"):
             return redirect(reverse("grammar:quiz", args=[category]))
     answers = request.session[key]
-    questions = services.quiz_questions(patterns, request.session[seed_key])
+    questions = services.quiz_questions(patterns, request.session[seed_key], services.QUIZ_PER_PATTERN)
     score = sum(1 for q in questions if answers.get(q["key"]) == q["answer_id"])
     context = {"no": no, "jp": category, "vi": chapter_name_vi(category), "total": len(questions),
                "active_nav": "grammar", "score": score}
@@ -212,7 +212,7 @@ def quiz_answer_view(request, category):
     seed = request.session.get(_seed_key(category))
     if seed is None:  # chưa mở lượt làm bài -> không biết câu số i là câu nào
         return redirect(reverse("grammar:quiz", args=[category]))
-    questions = services.quiz_questions(patterns, seed)
+    questions = services.quiz_questions(patterns, seed, services.QUIZ_PER_PATTERN)
     try:
         i = int(request.POST["i"])
         chosen = request.POST["option"]

@@ -198,6 +198,21 @@ class QuizTests(TestCase):
             orders.add(tuple(keys))
         self.assertGreater(len(orders), 1)  # lượt khác -> thứ tự khác
 
+    def test_quiz_takes_at_most_two_exercises_per_pattern(self):
+        for n, sentence in enumerate(["見る（　　）思う。", "聞く（　　）思う。", "読む（　　）思う。"], start=1):
+            GrammarExercise.objects.create(pattern=self.a, sentence_jp=sentence, answer="につけ",
+                                           wrong_1="について", wrong_2="ぬきで", wrong_3="に対して", display_order=n)
+        chapter = [self.a, self.b, self.c]
+        picked = set()
+        for seed in range(20):
+            keys = [q["key"] for q in services.quiz_questions(chapter, seed, 2) if q["pattern"] == self.a]
+            self.assertEqual(len(keys), 2)
+            self.assertEqual(keys, [q["key"] for q in services.quiz_questions(chapter, seed, 2) if q["pattern"] == self.a])
+            picked.add(frozenset(keys))
+        self.assertGreater(len(picked), 1)  # lượt khác -> bộ câu khác
+        self.assertEqual(len(services.quiz_questions(chapter)), 3 + 1 + 1)  # PDF/đề trộn vẫn lấy đủ
+        self.assertEqual(self.client.get(self.url, {"i": 1}).context["total"], 2 + 1 + 1)
+
     def test_answer_without_open_attempt_is_not_graded(self):
         self.client.post(self.answer_url, {"i": 1, "option": self.a.id})
         self.assertFalse(UserGrammarProgress.objects.exists())
