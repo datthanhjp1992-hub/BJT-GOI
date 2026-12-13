@@ -4,6 +4,8 @@
 Dùng lại font/markup/khung trang của apps/keigo/pdf.py (ipag + DejaVu kèm sẵn trong repo, chạy
 được trên Render). Sinh mới mỗi lần, không lưu file. Thiếu font -> KeigoPdfFontError.
 """
+import random
+
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, PageBreak, Paragraph, Spacer, Table, TableStyle
@@ -14,8 +16,6 @@ from apps.keigo.pdf import MARGIN, PANEL, _ensure_fonts, _grid, _runs, _styles, 
 from . import services
 
 MARKS = ("(1)", "(2)", "(3)", "(4)")
-# Seed cố định: PDF in lúc nào cũng cùng thứ tự câu, hai câu cùng mẫu vẫn tách nhau.
-PDF_SEED = 0
 
 
 def chapter_pdf_filename(no):
@@ -104,7 +104,8 @@ def build_chapter_pdf(category, no, chapter_vi, patterns):
         for g in groups:
             story += _compare_flowables(g, chapter_ids, st, width)
 
-    questions = services.quiz_questions(patterns, PDF_SEED)
+    # Như bài kiểm tra chương: tối đa 2 câu/mẫu, mỗi lần in bốc bộ câu + thứ tự mới.
+    questions = services.quiz_questions(patterns, random.randrange(2**31), services.QUIZ_PER_PATTERN)
     story += [PageBreak(), Paragraph(_runs(label("grammar.pdf.exercises")), st["h2"]),
               Paragraph(_runs(label("grammar.pdf.exercises_hint")), st["meta"]), Spacer(1, 8)]
     for n, q in enumerate(questions, start=1):

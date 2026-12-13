@@ -3,12 +3,15 @@ Test app grammar -- importer + trang danh sách.
 
 Chay: python manage.py test apps.grammar
 """
+from unittest import mock
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from . import importer
+from . import pdf as grammar_pdf
 from . import services
 from .models import GrammarCompareGroup, GrammarExercise, GrammarPattern, UserGrammarProgress
 
@@ -228,6 +231,14 @@ class QuizTests(TestCase):
         self.assertTrue(resp["Content-Disposition"].startswith("inline"))
         self.assertTrue(self.client.get(url, {"download": 1})["Content-Disposition"].startswith("attachment"))
         self.assertEqual(self.client.get(reverse("grammar:chapter_pdf", args=["xyz"])).status_code, 404)
+
+    def test_chapter_pdf_takes_at_most_two_exercises_per_pattern(self):
+        for n, sentence in enumerate(["見る（　　）思う。", "聞く（　　）思う。", "読む（　　）思う。"], start=1):
+            GrammarExercise.objects.create(pattern=self.a, sentence_jp=sentence, answer="につけ",
+                                           wrong_1="について", wrong_2="ぬきで", wrong_3="に対して", display_order=n)
+        with mock.patch("apps.grammar.pdf._question_flowables", return_value=[]) as fl:
+            grammar_pdf.build_chapter_pdf("対象", 1, "x", [self.a, self.b, self.c])
+        self.assertEqual(sum(c.args[1]["pattern"] == self.a for c in fl.call_args_list), 2)
 
     def test_chapter_page_links_to_pdf(self):
         self.assertContains(self.client.get(reverse("grammar:chapter", args=["対象"])),
