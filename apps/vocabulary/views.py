@@ -243,6 +243,7 @@ def vocabulary_list_view(request, topic_slug=None):
 
 # --- Mục Kanji ---------------------------------------------------------------
 KANJI_PER_PAGE = 60
+KANJI_WORDS_PER_PAGE = 5  # bảng nằm dưới hai lưới ô: 10 dòng thì trang dài ~1.900px
 KANJI_TILES_SHOWN = 12  # số ô mỗi phía trước khi gập vào "Xem thêm"
 
 
@@ -298,7 +299,7 @@ def kanji_detail_view(request, char):
     ]
     pager = pagination.paginate(
         study_words,
-        request.GET.get(pagination.PAGE_PARAM), DEFAULT_PER_PAGE,
+        request.GET.get(pagination.PAGE_PARAM), KANJI_WORDS_PER_PAGE,
         keep={kanji_logic.PAIR_PARAM: contains} if selected else None,
     )
     _attach_study_status(request.user, pager["page_obj"].object_list)
