@@ -21,6 +21,7 @@ from django.urls import reverse
 from apps.core.properties import label, message
 from apps.learning.models import UserVocabularyProgress
 
+from .kanji import clean_selection, is_kanji, kanji_counts, neighbours
 from .models import Topic, Vocabulary, VocabularySynonym, VocabularyTopic
 from .selectors import LIBRARY_DEFAULT_SESSION_LIMIT, SESSION_LIMIT_ALL
 from .views import DEFAULT_PER_PAGE, PAGE_SIZE
@@ -736,3 +737,31 @@ class CheckVocabDataTests(TestCase):
         code, out = self._run()
         self.assertEqual(code, 0)
         self.assertIn("運送 → 輸送", out)
+
+
+class KanjiLogicTests(SimpleTestCase):
+    """Chữ đứng trước / đứng sau (apps/vocabulary/kanji.py)."""
+
+    WORDS = ["会議", "会議室", "定例会議", "面会", "飲み会", "立ち会わせる"]
+
+    def test_neighbours(self):
+        n = neighbours("会", self.WORDS)
+        self.assertEqual([tuple(t) for t in n.before], [("例", "例会", 1), ("面", "面会", 1)])
+        self.assertEqual([tuple(t) for t in n.after], [("議", "会議", 3)])
+        self.assertEqual(n.others, ["飲み会", "立ち会わせる"])
+
+    def test_repeated_kanji_counts_word_once(self):
+        self.assertEqual([tuple(t) for t in neighbours("一", ["一人一人"]).after], [("人", "一人", 1)])
+        self.assertEqual(dict(kanji_counts(["一人一人"])), {"一": 1, "人": 1})
+
+    def test_iteration_mark_is_a_tile_but_not_a_kanji(self):
+        self.assertEqual([t.char for t in neighbours("少", ["少々"]).after], ["々"])
+        self.assertEqual(kanji_counts(["少々"]), [("少", 1)])
+        self.assertFalse(is_kanji("々"))
+
+    def test_clean_selection(self):
+        self.assertEqual(clean_selection("会", "会議"), ("会", "会議"))
+        self.assertEqual(clean_selection("会", "議題"), ("会", "会"))
+        self.assertEqual(clean_selection("会", "会わ"), ("会", "会"))
+        self.assertEqual(clean_selection("/", ""), ("", ""))
+        self.assertEqual(clean_selection("会議", ""), ("", ""))
