@@ -1096,8 +1096,31 @@ class KanjiStudyStartTests(LearningTestCase):
         self.assertEqual(len(queue), 1)
         self.assertLessEqual(set(queue), self.pair_ids)
 
-    def test_garbage_kanji_does_not_crash(self):
-        self.assertEqual(self._start(kanji="/", ghep="//").status_code, 302)
+    def test_garbage_kanji_starts_nothing(self):
+        """Chữ sai không được rơi về "học cả kho"."""
+        self.assertRedirects(self._start(kanji="/", ghep="//"), reverse("vocabulary:kanji_index"))
+        self.assertNotIn("study_queue", self.client.session)
+
+    def _finish(self):
+        for pk in list(self.client.session["study_queue"]):
+            self.client.post(reverse("learning:study_review", args=[pk]), {"quality": "de"})
+        page = self.client.get(reverse("learning:study"))
+        self.assertIsNone(page.context["word"])
+        return page
+
+    def test_summary_links_back_to_the_kanji(self):
+        back = reverse("vocabulary:kanji_detail", args=["会"]) + "?ghep=%E4%BC%9A%E8%AD%B0"
+        self._start(**self.PAIR)
+        self.assertContains(self._finish(), f'href="{back}"')
+        # Tải lại màn tổng kết và ôn thêm đều không được làm mất đường về.
+        self.assertContains(self.client.get(reverse("learning:study")), f'href="{back}"')
+        self.client.post(reverse("learning:study_retry"), {"vocab": list(self.pair_ids)})
+        self.assertContains(self._finish(), f'href="{back}"')
+
+    def test_session_from_elsewhere_has_no_kanji_link(self):
+        self._start(**self.PAIR)
+        self._start(topic="hop-hanh", limit="0")
+        self.assertNotContains(self._finish(), reverse("vocabulary:kanji_detail", args=["会"]))
 
 
 class MoreNewWordsTests(LearningTestCase):

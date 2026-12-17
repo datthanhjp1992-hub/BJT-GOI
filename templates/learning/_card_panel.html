@@ -229,6 +229,7 @@ data-undo-text, data-discussion-toggle / data-discussion-body.
 
     <div class="toolbar session-actions">
       <a class="btn {% if summary.again_words or queue.more_new %}btn-outline{% else %}btn-primary{% endif %}" href="{% url 'learning:dashboard' %}">{% label "common.button.back" %}</a>
+      {% if study_return %}<a class="btn btn-outline" href="{{ study_return.url }}">{% message "learning.flashcard.link.back_to_kanji" kanji=study_return.kanji %}</a>{% endif %}
       <a class="btn btn-outline" href="{% url 'vocabulary:index' %}">{% label "learning.flashcard.link.pick_more" %}</a>
     </div>
     {% if undo_word %}

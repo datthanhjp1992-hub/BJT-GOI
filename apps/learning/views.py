@@ -717,6 +717,9 @@ STUDY_LEARNING_KEY = "study_learning"
 # đã xử lý cho phiên đó. Lệnh gửi lại (mạng chập chờn, sendBeacon lúc đóng tab)
 # có seq <= n thì bỏ qua, không chấm hai lần (spec.md T4.3).
 STUDY_SEQ_KEY = "study_seq"
+# {"kanji", "url"} — trang Kanji nơi phiên bắt đầu, để màn tổng kết có đường về.
+# Không dọn cùng phiên: màn tổng kết tải lại vẫn cần; phiên mới thì ghi đè.
+STUDY_RETURN_KEY = "study_return"
 
 
 def _postpone_study_learning(request):
@@ -904,6 +907,7 @@ def _start_study_session(request, queue, scope_label, topic=None, touch=True,
     `touch=False`: phiên "ôn thêm", chỉ ghi đúng/sai, không đẩy lịch SM-2.
     """
     _clear_study_session(request)
+    request.session.pop(STUDY_RETURN_KEY, None)
     study_session = StudySession.objects.create(
         user=request.user,
         # Một chủ đề thì ghi nhận được vào lịch sử/streak theo chủ đề; nhiều
@@ -941,6 +945,8 @@ def study_start_view(request):
     kanji, contains = kanji_logic.clean_selection(
         request.POST.get(kanji_logic.KANJI_PARAM), request.POST.get(kanji_logic.PAIR_PARAM)
     )
+    if request.POST.get(kanji_logic.KANJI_PARAM) and not kanji:
+        return redirect("vocabulary:kanji_index")  # chữ sai: đừng học cả kho
     topics = vocab_selectors.selected_topics(request.POST)
     query = (request.POST.get(vocab_selectors.SEARCH_PARAM) or "").strip()
     statuses = vocab_selectors.clean_statuses(
@@ -992,6 +998,8 @@ def study_start_view(request):
         request, queue, contains or _scope_label(topics),
         topic=topics[0] if len(topics) == 1 else None,
     )
+    if kanji:
+        request.session[STUDY_RETURN_KEY] = {"kanji": kanji, "url": kanji_logic.detail_url(kanji, contains)}
     return redirect("learning:study")
 
 
@@ -1006,6 +1014,7 @@ def study_view(request):
         undo = _last_undo(request, FLOW_STUDY)
         return _render_card(request, {
             "word": None, "scope_label": scope_label, "is_study_session": True,
+            "study_return": request.session.get(STUDY_RETURN_KEY),
             "summary": _session_summary(request, session),
             "streak_days": services.get_streak_days(request.user),
             "due_tomorrow": services.count_due_tomorrow(request.user),
@@ -1300,7 +1309,10 @@ def study_retry_view(request):
         flash.error(request, message("learning.study.error.empty_queue"))
         return redirect("learning:dashboard")
 
+    back = request.session.get(STUDY_RETURN_KEY)
     _start_study_session(request, queue, message("learning.study.scope.retry"), touch=False)
+    if back:
+        request.session[STUDY_RETURN_KEY] = back
     return redirect("learning:study")
 
 

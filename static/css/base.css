@@ -1372,7 +1372,8 @@ tr.is-playing td{background:var(--accent-soft);}
   /* Từ + trạng thái một hàng, nghĩa xuống hàng dưới: ba cột thì cột nghĩa chỉ còn ~70px. */
   .kj-words table,.kj-words tbody{display:block;}
   .kj-words tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--border);}
-  .kj-words tr:first-child{display:none;}
+  .kj-words{position:relative;}
+  .kj-words tr:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}  /* ẩn bằng mắt, trình đọc màn hình vẫn đọc tên cột */
   .kj-words tr:last-child{border-bottom:0;}
   .kj-words td{border:0;}
   .kj-words td:nth-child(2){grid-column:1 / -1;grid-row:2;padding-top:0;}

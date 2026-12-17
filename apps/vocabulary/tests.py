@@ -23,7 +23,7 @@ from apps.learning.models import UserVocabularyProgress
 
 from .kanji import clean_selection, is_kanji, kanji_counts, neighbours
 from .models import Topic, Vocabulary, VocabularySynonym, VocabularyTopic
-from .selectors import LIBRARY_DEFAULT_SESSION_LIMIT, SESSION_LIMIT_ALL
+from .selectors import LIBRARY_DEFAULT_SESSION_LIMIT, SESSION_LIMIT_ALL, filter_vocabulary
 from .views import DEFAULT_PER_PAGE, PAGE_SIZE
 
 User = get_user_model()
@@ -805,6 +805,15 @@ class KanjiViewTests(VocabularyTestCase):
         r = self._detail(ghep="会議")
         self.assertEqual({w.word for w in r.context["page_obj"].object_list}, {"会議", "会議室"})
         self.assertContains(r, reverse("vocabulary:kanji_detail", args=["議"]))
+
+    def test_homographs_have_a_stable_order_across_pages(self):
+        self.assertEqual(filter_vocabulary(self.user, contains="会").query.order_by, ("word", "pk"))
+
+    def test_heading_language_and_speaker_names(self):
+        self.assertContains(self._detail(), '<h2 class="serif">')
+        self.assertContains(self._detail(ghep="会議"), '<h2 class="serif" lang="ja">')
+        Vocabulary.objects.filter(word="会議").update(audio_url="https://example.com/a.mp3")
+        self.assertContains(self._detail(), f'aria-label="{label("learning.flashcard.button.speak")}: 会議"')
 
     def test_bad_pair_is_ignored(self):
         for pair in ("xx", "会犬", "議題"):

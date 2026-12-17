@@ -70,7 +70,7 @@ class VocabularyQuerySet(models.QuerySet):
                 )
             )
             .filter(Q(score__gte=min_similarity) | Q(word__icontains=q) | Q(reading__icontains=q))
-            .order_by("-score", "word")[:limit]
+            .order_by("-score", "word", "pk")[:limit]
         )
 
 

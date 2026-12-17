@@ -172,7 +172,8 @@ def filter_vocabulary(user, topics=(), query="", statuses=(), search_limit=SEARC
     query = (query or "").strip()
     if query:
         return words.search(query, limit=search_limit)
-    return words.order_by("word")
+    # pk phá hoà: từ cùng mặt chữ khác cách đọc (目下) không bị lặp / sót khi sang trang.
+    return words.order_by("word", "pk")
 
 
 # =============================================================================
@@ -256,4 +257,5 @@ def studied_vocabulary(user, topics=(), scope=SCOPE_DUE):
     topics = list(topics)
     if topics:
         words = words.filter(topics__in=topics).distinct()
-    return words.order_by("word")
+    # pk phá hoà: từ cùng mặt chữ khác cách đọc (目下) không bị lặp / sót khi sang trang.
+    return words.order_by("word", "pk")
