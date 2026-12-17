@@ -52,6 +52,8 @@ falsy, khong loi).
        href="{% url 'learning:dashboard' %}">{% label "common.nav.home" %}</a>
     <a class="sidenav-link{% if active_nav == "vocabulary" %} active{% endif %}"
        href="{% url 'vocabulary:index' %}">{% label "common.nav.vocabulary" %}</a>
+    <a class="sidenav-link{% if active_nav == "kanji" %} active{% endif %}"
+       href="{% url 'vocabulary:kanji_index' %}">{% label "common.nav.kanji" %}</a>
     {% comment %}Badge = số từ đến hạn hôm nay (context processor
     apps.learning.context_processors.learning_badges, cache 60 giây).{% endcomment %}
     <a class="sidenav-link has-badge{% if active_nav == "review" %} active{% endif %}"

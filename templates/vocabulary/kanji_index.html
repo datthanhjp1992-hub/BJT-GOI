@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load properties_tags %}
+{% comment %}Mục Kanji, màn 1: lưới chữ — docs/superpowers/specs/2026-12-17-hoc-kanji-design.md{% endcomment %}
+
+{% block title %}{% label "vocabulary.kanji.title" %} | {% label "common.brand.name" %}{% endblock %}
+
+{% block content %}
+  {% label "common.nav.kanji" as eyebrow %}
+  {% label "vocabulary.kanji.title" as title %}
+  {% message "vocabulary.kanji.intro" as subtitle %}
+  {% include "partials/page_header.html" with eyebrow=eyebrow title=title subtitle=subtitle %}
+
+  <form method="get" class="toolbar" role="search">
+    <input class="grow" type="search" name="q" value="{{ query }}" placeholder="{% label 'vocabulary.kanji.search' %}" aria-label="{% label 'vocabulary.kanji.search' %}">
+    <button type="submit" class="btn btn-primary">{% label "vocabulary.list.button.search" %}</button>
+  </form>
+
+  {% if page_obj.object_list %}
+    <div class="kj-tiles">
+      {% for char, count in page_obj.object_list %}
+        <a class="kj-tile" href="{% url 'vocabulary:kanji_detail' char %}" title="{% message 'vocabulary.kanji.word_count' count=count %}"><span class="jp" lang="ja">{{ char }}</span><small>{{ count }}</small></a>
+      {% endfor %}
+    </div>
+    {% include "partials/pager.html" %}
+  {% else %}
+    {% url 'vocabulary:kanji_index' as reset_url %}
+    {% include "partials/empty_state.html" with icon="🔍" text_key="vocabulary.kanji.empty" action_url=reset_url action_key="vocabulary.kanji.all" %}
+  {% endif %}
+{% endblock %}

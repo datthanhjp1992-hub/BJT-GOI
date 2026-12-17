@@ -1339,3 +1339,33 @@ tr.is-playing td{background:var(--accent-soft);}
 .nb-word{all:unset;cursor:pointer;border-bottom:1px dashed var(--accent-text);}
 .nb-mark{display:flex;align-items:center;gap:12px;margin:16px 0 8px;}
 .nb-pop{position:fixed;margin:0;max-width:280px;padding:10px 12px;}
+
+/* Mục Kanji (templates/vocabulary/kanji_*.html) */
+.kj-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;}
+.kj-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:1;border:1px solid var(--border);border-radius:var(--bt-r);background:var(--surface);color:var(--ink);}
+.kj-tile .jp{font-family:var(--serif);font-size:24px;line-height:1.2;}
+.kj-tile small{font-size:11px;color:var(--ink-soft);}
+.kj-tile:hover,.kj-tile[aria-current]{border-color:var(--accent);background:var(--accent-soft);}
+.kj-tile[aria-current]{box-shadow:inset 0 0 0 1px var(--accent);}
+.kj-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.kj-board{display:grid;grid-template-columns:1fr 140px 1fr;gap:20px;align-items:start;margin:10px 0 16px;padding:20px;}
+.kj-side-title{margin:0 0 10px;font-size:14px;color:var(--ink-soft);}
+.kj-center{text-align:center;}
+.kj-center h1{margin:0;font-family:var(--serif);font-size:88px;line-height:1.15;}
+.kj-more{margin-top:10px;}
+.kj-more summary,.kj-others summary{cursor:pointer;color:var(--accent-text);font-size:14px;margin-bottom:8px;}
+.kj-others{margin:0 0 16px;}
+.kj-others p{margin:0;line-height:1.9;}
+.kj-words-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:0 0 10px;scroll-margin-top:72px;}
+.kj-words-head h2{margin:0;font-size:20px;}
+.kj-links{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--accent-text);}
+.kj-words{padding:0;}
+.kj-words td{vertical-align:top;}
+.kj-word{font-size:18px;}
+.kj-words .tag{white-space:nowrap;}
+@media (max-width:900px){
+  .kj-board{grid-template-columns:1fr 1fr;gap:14px;padding:14px;}
+  .kj-center{grid-column:1 / -1;grid-row:1;}
+  .kj-center h1{font-size:64px;}
+  .kj-board .kj-tiles{grid-template-columns:repeat(3,1fr);gap:6px;}
+}

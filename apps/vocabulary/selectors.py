@@ -139,13 +139,16 @@ def annotate_progress(words, user):
     )
 
 
-def filter_vocabulary(user, topics=(), query="", statuses=(), search_limit=SEARCH_LIMIT):
+def filter_vocabulary(user, topics=(), query="", statuses=(), search_limit=SEARCH_LIMIT, contains=""):
     """Queryset từ vựng khớp bộ lọc của SC05.
 
     Thứ tự BẮT BUỘC: chủ đề -> trạng thái -> tìm kiếm. `.search()` trả về
     queryset ĐÃ cắt (slice) nên mọi filter phải đứng trước nó.
     """
     words = Vocabulary.objects.prefetch_related("topics")
+
+    if contains:  # mục Kanji: từ phải chứa đúng chữ / cặp chữ này
+        words = words.filter(word__contains=contains)
 
     topics = list(topics)
     if topics:

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load properties_tags %}
+{% comment %}Mục Kanji, màn 2: chữ đứng trước / chữ / chữ đứng sau, rồi bảng từ của cặp đang chọn.
+Ô là link thường (?ghep=会議#tu) nên Back, bookmark và tắt JavaScript đều chạy.{% endcomment %}
+
+{% block title %}{{ kanji }} | {% label "vocabulary.kanji.title" %} | {% label "common.brand.name" %}{% endblock %}
+
+{% block content %}
+  <nav class="eyebrow page-crumbs" aria-label="breadcrumb">
+    <a href="{% url 'vocabulary:kanji_index' %}">{% label "vocabulary.kanji.title" %}</a><span aria-hidden="true">/</span><span aria-current="page" lang="ja">{{ kanji }}</span>
+  </nav>
+
+  <div class="card kj-board">
+    <section class="kj-before">{% include "vocabulary/_kanji_tiles.html" with side=before %}</section>
+    <div class="kj-center">
+      <h1 class="jp" lang="ja">{{ kanji }}</h1>
+      <p class="muted text-sm m-0">{% message "vocabulary.kanji.word_count" count=word_count %}</p>
+    </div>
+    <section class="kj-after">{% include "vocabulary/_kanji_tiles.html" with side=after %}</section>
+  </div>
+
+  {% if neighbours.others and not selected %}
+    <details class="kj-others"{% if neighbours.others|length <= 10 %} open{% endif %}>
+      <summary>{% message "vocabulary.kanji.others" kanji=kanji count=neighbours.others|length %}</summary>
+      <p class="jp" lang="ja">{{ neighbours.others|join:"、" }}</p>
+    </details>
+  {% endif %}
+
+  <div class="kj-words-head" id="tu">
+    <h2 class="serif" lang="ja">{% if selected %}{{ contains|first }} + {{ contains|last }} → {{ contains }}{% else %}{% message "vocabulary.kanji.all_words" kanji=kanji %}{% endif %}</h2>
+    {% if selected %}
+      <span class="kj-links">
+        {% if can_open_selected %}<a href="{% url 'vocabulary:kanji_detail' selected.char %}">{% message "vocabulary.kanji.open" kanji=selected.char %} →</a>{% endif %}
+        <a href="{% url 'vocabulary:kanji_detail' kanji %}">{% message "vocabulary.kanji.all_words" kanji=kanji %}</a>
+      </span>
+    {% endif %}
+  </div>
+  <div class="card kj-words">
+    <table>
+      <tr>
+        <th>{% label "vocabulary.list.table.word" %}</th>
+        <th>{% label "vocabulary.list.table.meaning" %}</th>
+        <th>{% label "vocabulary.list.table.status" %}</th>
+      </tr>
+      {% for word in page_obj.object_list %}
+        <tr>
+          <td>
+            <span class="serif kj-word" lang="ja">{{ word.word }}</span>{% if word.audio_url %}<button type="button" class="speak-btn speak-btn-sm" data-speak data-audio-url="{{ word.audio_url }}" title="{% label 'learning.flashcard.button.speak' %}" aria-label="{% label 'learning.flashcard.button.speak' %}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>{% endif %}
+            <div class="muted text-sm" lang="ja">{{ word.reading }}</div>
+          </td>
+          <td>{{ word.meaning_vi }}{% if word.han_viet %}<div class="muted text-sm">{{ word.han_viet }}</div>{% endif %}</td>
+          <td><span class="tag{% if word.study_status == 'learning' %} level{% endif %}">{% if word.study_status == "mastered" %}{% label "vocabulary.list.tag.status.mastered" %}{% elif word.study_status == "learning" %}{% label "vocabulary.list.tag.status.learning" %}{% else %}{% label "vocabulary.list.tag.status.new" %}{% endif %}</span></td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% include "partials/pager.html" with pager_anchor="#tu" %}
+{% endblock %}

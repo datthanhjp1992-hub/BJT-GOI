@@ -1,0 +1,18 @@
+{% load properties_tags %}
+{% comment %}Một phía (đứng trước / đứng sau) của trang kanji. Cần `side` (views._kanji_side) + `contains`.{% endcomment %}
+<h2 class="kj-side-title">{% label side.label_key %}</h2>
+{% if side.tiles %}
+  <div class="kj-tiles">
+    {% for tile in side.tiles %}{% include "vocabulary/_kanji_tile.html" %}{% endfor %}
+  </div>
+  {% if side.rest %}
+    <details class="kj-more"{% if side.rest_open %} open{% endif %}>
+      <summary>{% message "vocabulary.kanji.more" count=side.rest|length %}</summary>
+      <div class="kj-tiles">
+        {% for tile in side.rest %}{% include "vocabulary/_kanji_tile.html" %}{% endfor %}
+      </div>
+    </details>
+  {% endif %}
+{% else %}
+  <p class="muted text-sm m-0">{% label "vocabulary.kanji.none" %}</p>
+{% endif %}

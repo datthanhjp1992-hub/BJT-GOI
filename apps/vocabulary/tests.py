@@ -765,3 +765,63 @@ class KanjiLogicTests(SimpleTestCase):
         self.assertEqual(clean_selection("会", "会わ"), ("会", "会"))
         self.assertEqual(clean_selection("/", ""), ("", ""))
         self.assertEqual(clean_selection("会議", ""), ("", ""))
+
+
+class KanjiViewTests(VocabularyTestCase):
+    """Mục Kanji: danh sách chữ + trang một chữ."""
+
+    def setUp(self):
+        super().setUp()
+        for word, reading in (("会議", "かいぎ"), ("会議室", "かいぎしつ"), ("面会", "めんかい"), ("飲み会", "のみかい")):
+            self._word(word, reading, "x")
+
+    def _index(self, **params):
+        return self.client.get(reverse("vocabulary:kanji_index"), params)
+
+    def _detail(self, char="会", **params):
+        return self.client.get(reverse("vocabulary:kanji_detail", args=[char]), params)
+
+    def test_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self._index().status_code, 302)
+        self.assertEqual(self._detail().status_code, 302)
+
+    def test_index_lists_kanji_most_used_first(self):
+        self.assertEqual(self._index().context["page_obj"].object_list[0], ("会", 4))
+
+    def test_index_search_accepts_a_word(self):
+        r = self._index(q="会議")
+        self.assertEqual({c for c, _ in r.context["page_obj"].object_list}, {"会", "議"})
+
+    def test_index_search_without_match_shows_empty_state(self):
+        self.assertContains(self._index(q="abc"), message("vocabulary.kanji.empty"))
+
+    def test_detail_without_pair_lists_every_word(self):
+        r = self._detail()
+        self.assertEqual(r.context["page_obj"].paginator.count, 4)
+        self.assertEqual(r.context["neighbours"].others, ["飲み会"])
+
+    def test_detail_pair_narrows_words(self):
+        r = self._detail(ghep="会議")
+        self.assertEqual({w.word for w in r.context["page_obj"].object_list}, {"会議", "会議室"})
+        self.assertContains(r, reverse("vocabulary:kanji_detail", args=["議"]))
+
+    def test_bad_pair_is_ignored(self):
+        for pair in ("xx", "会犬", "議題"):
+            self.assertEqual(self._detail(ghep=pair).context["page_obj"].paginator.count, 4, pair)
+
+    def test_unknown_char_is_404(self):
+        for char in ("あ", "会議", "犬", "々"):
+            self.assertEqual(self._detail(char).status_code, 404, char)
+
+    def test_soft_deleted_word_disappears(self):
+        Vocabulary.objects.get(word="面会").delete()
+        self.assertEqual(self._detail().context["neighbours"].before, [])
+
+    def test_selected_tile_in_folded_part_opens_it(self):
+        for i, char in enumerate("社場員計費食館則合見長所"):
+            self._word("会" + char, f"a{i}", "x")
+            self._word("会" + char, f"b{i}", "x")
+        self._word("会期", "かいき", "x")
+        self.assertContains(self._detail(ghep="会期"), '<details class="kj-more" open>')
+        self.assertNotContains(self._detail(), '<details class="kj-more" open>')

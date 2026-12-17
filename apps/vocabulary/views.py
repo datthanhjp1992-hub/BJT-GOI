@@ -28,6 +28,7 @@ import re
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
 from apps.core import pagination
@@ -36,8 +37,9 @@ from apps.core.utils import topic_filter_bar
 from apps.learning import services as learning_services
 from apps.learning.models import UserVocabularyProgress
 
+from . import kanji as kanji_logic
 from . import selectors
-from .models import Topic
+from .models import Topic, Vocabulary
 
 # Số dòng mỗi trang của bảng kết quả — người dùng chọn ngay trên bảng.
 # Logic dùng chung nằm ở apps.core.pagination; giữ tên cũ để test/code ngoài
@@ -235,3 +237,74 @@ def vocabulary_list_view(request, topic_slug=None):
         "autoplay_items": _autoplay_items(words),
     })
     return render(request, "vocabulary/list.html", context)
+
+
+# --- Mục Kanji ---------------------------------------------------------------
+KANJI_PER_PAGE = 60
+KANJI_TILES_SHOWN = 12  # số ô mỗi phía trước khi gập vào "Xem thêm"
+PAIR_PARAM = "ghep"
+
+
+@login_required
+def kanji_index_view(request):
+    """Lưới các chữ kanji có trong kho, chữ nhiều từ đứng trước."""
+    query = (request.GET.get(selectors.SEARCH_PARAM) or "").strip()
+    counts = kanji_logic.kanji_counts(Vocabulary.objects.values_list("word", flat=True))
+    if query:
+        counts = [(char, count) for char, count in counts if char in query]
+    pager = pagination.paginate(
+        counts, request.GET.get(pagination.PAGE_PARAM), KANJI_PER_PAGE,
+        keep={selectors.SEARCH_PARAM: query},
+    )
+    return render(request, "vocabulary/kanji_index.html", {
+        "query": query,
+        "pager": pager,
+        "page_obj": pager["page_obj"],
+        "active_nav": "kanji",
+    })
+
+
+def _kanji_side(label_key, tiles, contains):
+    rest = tiles[KANJI_TILES_SHOWN:]
+    return {
+        "label_key": label_key,
+        "tiles": tiles[:KANJI_TILES_SHOWN],
+        "rest": rest,
+        "rest_open": any(tile.pair == contains for tile in rest),
+    }
+
+
+@login_required
+def kanji_detail_view(request, char):
+    """Một chữ: các chữ đứng trước / đứng sau và bảng từ của cặp đang chọn."""
+    words = []
+    if kanji_logic.is_kanji(char):
+        words = list(Vocabulary.objects.filter(word__contains=char).order_by("word").values_list("word", flat=True))
+    if not words:
+        raise Http404
+
+    near = kanji_logic.neighbours(char, words)
+    _, contains = kanji_logic.clean_selection(char, request.GET.get(PAIR_PARAM))
+    selected = next((tile for tile in near.before + near.after if tile.pair == contains), None)
+    if selected is None:
+        contains = char
+
+    pager = pagination.paginate(
+        selectors.filter_vocabulary(request.user, contains=contains),
+        request.GET.get(pagination.PAGE_PARAM), DEFAULT_PER_PAGE,
+        keep={PAIR_PARAM: contains} if selected else None,
+    )
+    _attach_study_status(request.user, pager["page_obj"].object_list)
+    return render(request, "vocabulary/kanji_detail.html", {
+        "kanji": char,
+        "contains": contains,
+        "selected": selected,
+        "can_open_selected": bool(selected) and selected.char != char and kanji_logic.is_kanji(selected.char),
+        "neighbours": near,
+        "before": _kanji_side("vocabulary.kanji.before", near.before, contains),
+        "after": _kanji_side("vocabulary.kanji.after", near.after, contains),
+        "word_count": len(words),
+        "pager": pager,
+        "page_obj": pager["page_obj"],
+        "active_nav": "kanji",
+    })

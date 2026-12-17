@@ -1,0 +1,1 @@
+{% load properties_tags %}<a class="kj-tile" href="?ghep={{ tile.pair|urlencode }}#tu"{% if tile.pair == contains %} aria-current="true"{% endif %} title="{{ tile.pair }} · {% message 'vocabulary.kanji.word_count' count=tile.count %}"><span class="jp" lang="ja">{{ tile.char }}</span><small>{{ tile.count }}</small></a>
