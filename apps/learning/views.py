@@ -28,6 +28,7 @@ from apps.core.constants import SESSION_TYPE_FLASHCARD
 from apps.core.properties import label, message
 from apps.gamification import services as gamification_services
 from apps.gamification.services import CONTRIBUTION_TYPE_COMMENT
+from apps.vocabulary import kanji as kanji_logic
 from apps.vocabulary import selectors as vocab_selectors
 from apps.vocabulary.models import Topic, Vocabulary
 
@@ -936,7 +937,10 @@ def daily_start_view(request):
 @login_required
 @require_POST
 def study_start_view(request):
-    """Nhận bộ lọc từ SC05, chốt hàng đợi rồi chuyển sang màn học."""
+    """Nhận bộ lọc từ SC05 hoặc mục Kanji, chốt hàng đợi rồi chuyển sang màn học."""
+    kanji, contains = kanji_logic.clean_selection(
+        request.POST.get(kanji_logic.KANJI_PARAM), request.POST.get(kanji_logic.PAIR_PARAM)
+    )
     topics = vocab_selectors.selected_topics(request.POST)
     query = (request.POST.get(vocab_selectors.SEARCH_PARAM) or "").strip()
     statuses = vocab_selectors.clean_statuses(
@@ -948,7 +952,7 @@ def study_start_view(request):
     )
 
     words = vocab_selectors.filter_vocabulary(
-        request.user, topics=topics, query=query, statuses=statuses
+        request.user, topics=topics, query=query, statuses=statuses, contains=contains
     )
     # Hạn mức từ mới chung (spec.md T6.1). "Vẫn học thêm" mở thêm đúng MỘT
     # hạn mức mỗi lần bấm, không mở "tất cả".
@@ -968,12 +972,15 @@ def study_start_view(request):
                 "learning.study.error.new_limit_reached",
                 learned=allowance.learned_today, goal=allowance.goal,
             ))
+            if kanji:
+                return redirect(kanji_logic.detail_url(kanji, contains))
             params = vocab_selectors.filter_params(
                 [t.slug for t in topics], statuses, query, limit
             )
             return redirect(f"{reverse('vocabulary:index')}?{params.urlencode()}")
         flash.error(request, message("learning.study.error.empty_queue"))
-        return redirect("vocabulary:index")
+        # Hàng đợi rỗng mà không giữ từ mới nào = kho không còn từ nào có chữ đó.
+        return redirect("vocabulary:kanji_index" if kanji else "vocabulary:index")
     if plan.held_new:
         flash.info(request, message(
             "learning.study.hint.new_held",
@@ -982,7 +989,7 @@ def study_start_view(request):
 
     # Phiên bắt đầu từ SC05 luôn là ôn "chính thức": chấm điểm và đẩy lịch.
     _start_study_session(
-        request, queue, _scope_label(topics),
+        request, queue, contains or _scope_label(topics),
         topic=topics[0] if len(topics) == 1 else None,
     )
     return redirect("learning:study")

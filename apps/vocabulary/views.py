@@ -113,6 +113,26 @@ def _attach_study_status(user, words, fallback_topic=None):
     return words
 
 
+def _study_plan_context(user, words, limit, hidden_fields):
+    """Hạn mức từ mới (spec.md T6.1): tính TRƯỚC khi bấm "Bắt đầu học" bằng
+    đúng hàm dựng hàng đợi của learning:study_start, để con số trên trang và
+    lượt học thật không lệch nhau. `hidden_fields`: bộ lọc gửi kèm "Vẫn học thêm"."""
+    allowance = learning_services.new_word_allowance(user)
+    plan = learning_services.plan_study_queue(user, words, limit=limit, new_limit=allowance.left)
+    over_limit = None
+    if plan.held_new:
+        over_limit = learning_services.over_limit_forecast(
+            user, min(plan.held_new, allowance.goal), allowance
+        )
+        over_limit["hidden_fields"] = [*hidden_fields, (selectors.OVER_LIMIT_PARAM, "1")]
+    return {
+        "can_start": bool(plan.queue),
+        "start_count": len(plan.queue),
+        "held_new": plan.held_new,
+        "over_limit": over_limit,
+    }
+
+
 @login_required
 def vocabulary_list_view(request, topic_slug=None):
     """SC05_DanhSachTuVung."""
@@ -203,29 +223,11 @@ def vocabulary_list_view(request, topic_slug=None):
     # Chỉ "mượn" chủ đề cho link học khi đang lọc đúng MỘT chủ đề.
     _attach_study_status(request.user, page.object_list, fallback_topic=only_topic)
 
-    # Hạn mức từ mới (spec.md T6.1): tính TRƯỚC khi bấm "Bắt đầu học" bằng
-    # đúng hàm dựng hàng đợi của learning:study_start, để con số trên trang và
-    # lượt học thật không lệch nhau.
-    allowance = learning_services.new_word_allowance(request.user)
-    plan = learning_services.plan_study_queue(
-        request.user, words, limit=session_limit, new_limit=allowance.left
-    )
-    over_limit = None
-    if plan.held_new:
-        over_limit = learning_services.over_limit_forecast(
-            request.user, min(plan.held_new, allowance.goal), allowance
-        )
-        over_limit["hidden_fields"] = [
-            *((key, value) for key in params for value in params.getlist(key)
-              if key != selectors.FILTERED_PARAM),
-            (selectors.OVER_LIMIT_PARAM, "1"),
-        ]
-
     context.update({
-        "can_start": bool(plan.queue),
-        "start_count": len(plan.queue),
-        "held_new": plan.held_new,
-        "over_limit": over_limit,
+        **_study_plan_context(request.user, words, session_limit, [
+            (key, value) for key in params for value in params.getlist(key)
+            if key != selectors.FILTERED_PARAM
+        ]),
         "pager": pager,
         "page_obj": page,
         "paginator": pager["paginator"],
@@ -242,7 +244,6 @@ def vocabulary_list_view(request, topic_slug=None):
 # --- Mục Kanji ---------------------------------------------------------------
 KANJI_PER_PAGE = 60
 KANJI_TILES_SHOWN = 12  # số ô mỗi phía trước khi gập vào "Xem thêm"
-PAIR_PARAM = "ghep"
 
 
 @login_required
@@ -284,18 +285,26 @@ def kanji_detail_view(request, char):
         raise Http404
 
     near = kanji_logic.neighbours(char, words)
-    _, contains = kanji_logic.clean_selection(char, request.GET.get(PAIR_PARAM))
+    _, contains = kanji_logic.clean_selection(char, request.GET.get(kanji_logic.PAIR_PARAM))
     selected = next((tile for tile in near.before + near.after if tile.pair == contains), None)
     if selected is None:
         contains = char
 
+    study_words = selectors.filter_vocabulary(request.user, contains=contains)
+    study_fields = [
+        (kanji_logic.KANJI_PARAM, char),
+        (kanji_logic.PAIR_PARAM, contains if selected else ""),
+        (selectors.LIMIT_PARAM, str(selectors.SESSION_LIMIT_ALL)),
+    ]
     pager = pagination.paginate(
-        selectors.filter_vocabulary(request.user, contains=contains),
+        study_words,
         request.GET.get(pagination.PAGE_PARAM), DEFAULT_PER_PAGE,
-        keep={PAIR_PARAM: contains} if selected else None,
+        keep={kanji_logic.PAIR_PARAM: contains} if selected else None,
     )
     _attach_study_status(request.user, pager["page_obj"].object_list)
     return render(request, "vocabulary/kanji_detail.html", {
+        **_study_plan_context(request.user, study_words, selectors.SESSION_LIMIT_ALL, study_fields),
+        "study_fields": study_fields,
         "kanji": char,
         "contains": contains,
         "selected": selected,

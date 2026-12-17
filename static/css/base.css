@@ -1362,6 +1362,7 @@ tr.is-playing td{background:var(--accent-soft);}
 .kj-words{padding:0;}
 .kj-words td{vertical-align:top;}
 .kj-word{font-size:18px;}
+.kj-study{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:16px;}
 .kj-words .tag{white-space:nowrap;}
 @media (max-width:900px){
   .kj-board{grid-template-columns:1fr 1fr;gap:14px;padding:14px;}

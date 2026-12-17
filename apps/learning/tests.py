@@ -1046,6 +1046,60 @@ class TopicQueueTests(LearningTestCase):
         self.assertEqual(services.get_topic_queue(self.user, topic).n_new, 0)
 
 
+class KanjiStudyStartTests(LearningTestCase):
+    """Nút "Học các từ này" của mục Kanji -> learning:study_start."""
+
+    PAIR = {"kanji": "会", "ghep": "会議", "limit": "0"}
+
+    def setUp(self):
+        super().setUp()
+        topic = self._make_topic("Họp hành", "hop-hanh", ["会議", "会議室", "面会", "売上"])
+        self.pair_ids = set(topic.vocabularies.filter(word__contains="会議").values_list("pk", flat=True))
+
+    def _start(self, **data):
+        return self.client.post(reverse("learning:study_start"), data)
+
+    def _use_up_new_quota(self):
+        self.user.daily_review_goal = 1
+        self.user.save(update_fields=["daily_review_goal"])
+        other = Vocabulary.objects.get(word="売上")
+        services.review_word(services.get_or_start_progress(self.user, other), 5)
+
+    def test_starts_only_words_of_the_pair(self):
+        self.assertRedirects(self._start(**self.PAIR), reverse("learning:study"), fetch_redirect_response=False)
+        self.assertEqual(set(self.client.session["study_queue"]), self.pair_ids)
+        self.assertEqual(self.client.session["study_scope"], "会議")
+
+    def test_without_pair_starts_every_word_of_the_kanji(self):
+        self._start(kanji="会", ghep="", limit="0")
+        self.assertEqual(len(self.client.session["study_queue"]), 3)
+        self.assertEqual(self.client.session["study_scope"], "会")
+
+    def test_detail_page_posts_the_current_pair(self):
+        page = self.client.get(reverse("vocabulary:kanji_detail", args=["会"]), {"ghep": "会議"})
+        self.assertContains(page, '<input type="hidden" name="ghep" value="会議">')
+        self.assertContains(page, reverse("learning:study_start"))
+        self.assertEqual(page.context["start_count"], 2)
+
+    def test_quota_reached_returns_to_kanji_page_with_more_button(self):
+        self._use_up_new_quota()
+        page = self.client.post(reverse("learning:study_start"), self.PAIR, follow=True)
+        self.assertEqual(page.context["kanji"], "会")
+        self.assertEqual(page.context["contains"], "会議")
+        self.assertFalse(page.context["can_start"])
+        self.assertContains(page, 'name="over_limit" value="1"')
+
+    def test_over_limit_starts_words_of_the_same_pair(self):
+        self._use_up_new_quota()
+        self._start(**self.PAIR, over_limit="1")
+        queue = self.client.session["study_queue"]
+        self.assertEqual(len(queue), 1)
+        self.assertLessEqual(set(queue), self.pair_ids)
+
+    def test_garbage_kanji_does_not_crash(self):
+        self.assertEqual(self._start(kanji="/", ghep="//").status_code, 302)
+
+
 class MoreNewWordsTests(LearningTestCase):
     """Nút "Học thêm N từ mới" khi đã chạm hạn mức (trang chủ + màn xong)."""
 

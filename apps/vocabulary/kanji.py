@@ -8,6 +8,12 @@ docs/superpowers/specs/2026-12-17-hoc-kanji-design.md
 import re
 from collections import Counter
 from typing import NamedTuple
+from urllib.parse import urlencode
+
+from django.urls import reverse
+
+KANJI_PARAM = "kanji"
+PAIR_PARAM = "ghep"
 
 _KANJI = "[㐀-鿿豈-﫿]"
 # 々 ghép được với chữ bên cạnh (少々) nhưng tự nó không phải một chữ để học.
@@ -69,3 +75,9 @@ def clean_selection(kanji, pair):
     if re.fullmatch(_PART * 2, pair or "") and kanji in pair:
         return kanji, pair
     return kanji, kanji
+
+
+def detail_url(kanji, contains):
+    """Trang của `kanji`, mở sẵn cặp `contains` nếu đang chọn một cặp."""
+    url = reverse("vocabulary:kanji_detail", args=[kanji])
+    return url if contains == kanji else f"{url}?{urlencode({PAIR_PARAM: contains})}"

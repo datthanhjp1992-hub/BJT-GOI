@@ -55,4 +55,23 @@
     </table>
   </div>
   {% include "partials/pager.html" with pager_anchor="#tu" %}
+
+  {% url 'learning:study_start' as study_start_url %}
+  {% if can_start %}
+    <form method="post" action="{{ study_start_url }}" class="kj-study">
+      {% csrf_token %}
+      {% for name, value in study_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="btn btn-primary">{% message "vocabulary.kanji.study" count=start_count %}</button>
+      {% if held_new %}<span class="muted text-sm">{% message "vocabulary.list.hint.new_held" count=held_new %}</span>{% endif %}
+    </form>
+  {% endif %}
+  {% if over_limit %}
+    <div class="card mt-14">
+      {% if can_start %}
+        {% include "learning/_over_limit_notice.html" with notice=over_limit action_url=study_start_url hidden_fields=over_limit.hidden_fields %}
+      {% else %}
+        {% include "learning/_over_limit_notice.html" with notice=over_limit action_url=study_start_url hidden_fields=over_limit.hidden_fields primary=True %}
+      {% endif %}
+    </div>
+  {% endif %}
 {% endblock %}
